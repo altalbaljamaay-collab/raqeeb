@@ -32,6 +32,10 @@ import { UpgradeView } from './components/UpgradeView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { LoginView } from './components/LoginView';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { isSupabaseReady, supabase } from './supabase/client';
+import { getCurrentUser, onAuthChange, signOut as supabaseSignOut } from './supabase/auth';
+import { addEvent as addSupabaseEvent, getEvents as getSupabaseEvents, subscribeToNewEvents } from './supabase/events';
+import { initOfflineSync } from './offline/sync';
 import type {
   CameraItem,
   FamilyAccount,
@@ -89,6 +93,8 @@ export default function App() {
   );
 
   const [userEmail, setUserEmail] = useState<string | null>('admin@raqeeb.local');
+  const [authSource, setAuthSource] = useState<'demo' | 'supabase'>('demo');
+  const [familyGroupId, setFamilyGroupId] = useState<string | null>(null);
   const [section, setSection] = useState<NavSection>(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('section');
@@ -150,6 +156,100 @@ export default function App() {
     window.setTimeout(() => setToast(null), 4000);
   };
 
+  // Initialize offline sync queue for Supabase events
+  useEffect(() => {
+    return initOfflineSync((count) => {
+      pushToast(
+        locale === 'ar'
+          ? `تمت مزامنة ${count} حدث مع Supabase`
+          : `Synced ${count} queued events to Supabase`,
+        'ok'
+      );
+    });
+  }, [locale]);
+
+  // Listen to Supabase Auth state and hydrate cloud session if signed in
+  useEffect(() => {
+    if (!isSupabaseReady || !supabase) return;
+    const client = supabase;
+    let active = true;
+    let channel: ReturnType<typeof subscribeToNewEvents> = null;
+
+    const loadCloudSession = async () => {
+      const user = await getCurrentUser();
+      if (!active || !user) return;
+      setUserEmail(user.email ?? 'user@raqeeb.local');
+      setAuthSource('supabase');
+
+      try {
+        const { data: profile } = await client
+          .from('profiles')
+          .select('family_group_id')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        const fgId = profile?.family_group_id as string | undefined;
+        if (fgId && active) {
+          setFamilyGroupId(fgId);
+          const cloudEvents = await getSupabaseEvents(fgId, 50);
+          if (cloudEvents.length > 0 && active) {
+            setEvents(
+              cloudEvents.map((ev) => ({
+                id: ev.id ?? `sb-${Date.now()}`,
+                cameraId: ev.camera_id ?? 'cam-front-01',
+                cameraNameAr: 'كاميرا سحابية',
+                cameraNameEn: 'Cloud Camera',
+                type: ev.event_type === 'snapshot' ? 'snapshot' : ev.event_type === 'connection' ? 'connection' : 'motion',
+                severity: ev.event_type === 'motion' ? 'high' : 'low',
+                titleAr: ev.details || 'حدث أمني',
+                titleEn: ev.details || 'Security event',
+                timestamp: ev.occurred_at ?? new Date().toISOString(),
+                synced: true,
+              }))
+            );
+          }
+
+          channel = subscribeToNewEvents(fgId, (newEv) => {
+            setEvents((prev) => [
+              {
+                id: newEv.id ?? `sb-${Date.now()}`,
+                cameraId: newEv.camera_id ?? 'cam-front-01',
+                cameraNameAr: 'كاميرا سحابية',
+                cameraNameEn: 'Cloud Camera',
+                type: newEv.event_type === 'snapshot' ? 'snapshot' : 'motion',
+                severity: newEv.event_type === 'motion' ? 'high' : 'low',
+                titleAr: newEv.details || 'حدث جديد',
+                titleEn: newEv.details || 'New event',
+                timestamp: newEv.occurred_at ?? new Date().toISOString(),
+                synced: true,
+              },
+              ...prev,
+            ]);
+          });
+        }
+      } catch {
+        // Keep local UI responsive if migrations haven't been run yet
+      }
+    };
+
+    loadCloudSession();
+
+    const { data: sub } = onAuthChange((event, user) => {
+      if (event === 'SIGNED_IN' && user) {
+        loadCloudSession();
+      } else if (event === 'SIGNED_OUT') {
+        setFamilyGroupId(null);
+        setAuthSource('demo');
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+      channel?.unsubscribe();
+    };
+  }, []);
+
   const handleAddCamera = () => {
     if (cameras.length >= activePlan.maxCameras) {
       pushToast(
@@ -194,6 +294,13 @@ export default function App() {
       synced: isOnline,
     };
     setEvents((prev) => [newEvent, ...prev]);
+    if (authSource === 'supabase' && familyGroupId) {
+      addSupabaseEvent({
+        family_group_id: familyGroupId,
+        event_type: 'motion',
+        details: newEvent.titleAr,
+      }).catch(() => {});
+    }
     pushToast(
       locale === 'ar'
         ? `تم تسجيل تنبيه حركة جديد من "${camera.nameAr}".`
@@ -242,7 +349,10 @@ export default function App() {
     return (
       <LoginView
         locale={locale}
-        onAuthenticated={(email) => setUserEmail(email)}
+        onAuthenticated={(email, mode) => {
+          setUserEmail(email);
+          setAuthSource(mode);
+        }}
         onToggleLocale={() => setLocale((l) => (l === 'ar' ? 'en' : 'ar'))}
       />
     );
@@ -334,12 +444,20 @@ export default function App() {
       <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
         <PWAInstallButton locale={locale} />
         <div className="flex items-center justify-between gap-2 px-1 pt-1">
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            {userEmail}
-          </span>
+          <div className="min-w-0">
+            <span className="block font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate">
+              {userEmail}
+            </span>
+            <span className="block text-[10px] text-slate-400">
+              {authSource === 'supabase' ? 'Supabase Cloud' : locale === 'ar' ? 'وضع تجريبي' : 'Demo Mode'}
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => setUserEmail(null)}
+            onClick={() => {
+              supabaseSignOut().catch(() => {});
+              setUserEmail(null);
+            }}
             title={locale === 'ar' ? 'تسجيل الخروج' : 'Sign out'}
             className="p-1.5 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer shrink-0"
           >
