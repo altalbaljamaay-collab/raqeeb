@@ -1,0 +1,6 @@
+{
+  "name": "رقيب — نظام مراقبة منزلية ذكية",
+  "description": "منصة مراقبة منزلية ذكية تحوّل هواتف العائلة القديمة إلى كاميرات أمان سحابية وP2P مع لوحة تحكم واشتراكات SaaS وحزمة تشغيل جاهزة.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
