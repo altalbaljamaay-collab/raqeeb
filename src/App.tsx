@@ -44,6 +44,7 @@ import { ROLE_PERMS } from './config/roles';
 import { useAppStore } from './store/appStore';
 import { isSupabaseReady, supabase } from './supabase/client';
 import { getCurrentUser, onAuthChange, signOut as supabaseSignOut } from './supabase/auth';
+import { addCamera as addSupabaseCamera, getCameras as getSupabaseCameras } from './supabase/cameras';
 import { addEvent as addSupabaseEvent, getEvents as getSupabaseEvents, subscribeToNewEvents } from './supabase/events';
 import { flushPendingEvents, getPendingEventsCount, initOfflineSync } from './offline/sync';
 import type {
@@ -251,6 +252,58 @@ export default function App() {
         const fgId = profile?.family_group_id as string | undefined;
         if (fgId && active) {
           setFamilyGroupId(fgId);
+
+          // جلب كاميرات العائلة من Supabase مع ربط tenant_slug عند توفر الجداول
+          try {
+            const cloudCameras = await getSupabaseCameras(fgId);
+            if (cloudCameras.length > 0 && active) {
+              setCameras(
+                cloudCameras.map((row) => {
+                  const cfg = (row.stream_config ?? {}) as Record<string, unknown>;
+                  const rowTenant =
+                    typeof row.tenant_property === 'string' && row.tenant_property
+                      ? row.tenant_property
+                      : typeof cfg.tenant_slug === 'string' && cfg.tenant_slug
+                        ? cfg.tenant_slug
+                        : 'main-home';
+                  const room = typeof cfg.room === 'string' ? cfg.room : row.whep_path ?? undefined;
+                  const deviceId = typeof cfg.deviceId === 'string' ? cfg.deviceId : row.id ?? undefined;
+                  const isIp = row.camera_type === 'ip' || row.camera_kind === 'ip_camera';
+                  return {
+                    id: row.id ?? `sb-cam-${Date.now()}`,
+                    nameAr: row.name,
+                    nameEn: row.name,
+                    locationAr: row.location || 'كاميرا سحابية',
+                    locationEn: row.location || 'Cloud Camera',
+                    device: isIp ? 'IP Camera' : 'Raqeeb Cloud Node',
+                    resolution: '1080p',
+                    mode: isIp ? 'mediamtx' : 'p2p',
+                    status: row.is_active === false ? 'offline' : 'online',
+                    imageUrl: '/src/assets/images/cam_front_entrance_1797797952763.jpg',
+                    batteryPct: 100,
+                    nightVision: isIp,
+                    latencyMsP2P: 240,
+                    latencyMsMediaMTX: 820,
+                    fps: 24,
+                    cameraKind: row.camera_kind ?? (isIp ? 'ip_camera' : 'phone_p2p'),
+                    tenantProperty: rowTenant,
+                    tenantSlug: rowTenant,
+                    roomCode: room,
+                    deviceId,
+                    streamConfig: {
+                      room,
+                      deviceId,
+                      tenantSlug: rowTenant,
+                      mediamtxPath: typeof cfg.mediamtxPath === 'string' ? cfg.mediamtxPath : undefined,
+                    },
+                  };
+                })
+              );
+            }
+          } catch {
+            // الإبقاء على الكاميرات المحلية إذا لم تُطبَّق migrations في Supabase بعد
+          }
+
           const cloudEvents = await getSupabaseEvents(fgId, 50);
           if (cloudEvents.length > 0 && active) {
             setEvents(
@@ -344,15 +397,86 @@ export default function App() {
     setShowAddCameraModal(true);
   };
 
-  const handleSaveUnifiedCamera = (camera: CameraItem, ipSource?: IpCameraSourceItem) => {
-    setCameras((prev) => [...prev, camera]);
+  const activeTenantSlug = currentProperty === 'all' ? 'main-home' : currentProperty;
+
+  const handleSaveUnifiedCamera = async (camera: CameraItem, ipSource?: IpCameraSourceItem) => {
+    if (cameras.length >= activePlan.maxCameras) {
+      pushToast(
+        locale === 'ar'
+          ? `الخطة "${activePlan.nameAr}" تسمح بـ ${activePlan.maxCameras} كاميرات فقط. قم بالترقية لإضافة المزيد.`
+          : `The "${activePlan.nameEn}" plan allows up to ${activePlan.maxCameras} cameras. Upgrade to add more.`,
+        'warn'
+      );
+      setSection('upgrade');
+      return;
+    }
+
+    const boundTenant =
+      camera.tenantSlug && camera.tenantSlug !== 'all'
+        ? camera.tenantSlug
+        : camera.tenantProperty && camera.tenantProperty !== 'all'
+          ? camera.tenantProperty
+          : activeTenantSlug;
+
+    const boundCamera: CameraItem = {
+      ...camera,
+      tenantProperty: boundTenant,
+      tenantSlug: boundTenant,
+      streamConfig: {
+        ...(camera.streamConfig ?? {}),
+        tenantSlug: boundTenant,
+      },
+    };
+
+    // تحديث الحالة فوراً بدون إعادة تحميل الصفحة
+    setCameras((prev) => [...prev, boundCamera]);
     if (ipSource) {
       setIpSources((prev) => [ipSource, ...prev]);
     }
+
+    let cloudSaved = false;
+    if (isSupabaseReady && supabase && familyGroupId) {
+      try {
+        await addSupabaseCamera(
+          {
+            family_group_id: familyGroupId,
+            name: boundCamera.nameAr,
+            location: boundCamera.locationAr,
+            whep_path: boundCamera.streamConfig?.mediamtxPath || boundCamera.roomCode || null,
+            camera_type: boundCamera.cameraKind === 'ip_camera' ? 'ip' : 'phone',
+            camera_kind: boundCamera.cameraKind,
+            tenant_property: boundTenant,
+            stream_config: {
+              ...(boundCamera.streamConfig ?? {}),
+              room: boundCamera.roomCode,
+              deviceId: boundCamera.deviceId,
+              tenant_slug: boundTenant,
+            },
+            is_active: true,
+          },
+          boundTenant
+        );
+        cloudSaved = true;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : '';
+        if (message.includes('تجاوزت الحد المسموح')) {
+          setCameras((prev) => prev.filter((c) => c.id !== boundCamera.id));
+          pushToast(message, 'warn');
+          setSection('upgrade');
+          return;
+        }
+        // الحفاظ على الكاميرا محلياً إذا تعذر الحفظ السحابي مؤقتاً
+      }
+    }
+
     pushToast(
       locale === 'ar'
-        ? `تمت إضافة كاميرا "${camera.nameAr}" بنجاح.`
-        : `Camera "${camera.nameEn}" added successfully.`,
+        ? cloudSaved
+          ? `تمت إضافة كاميرا "${boundCamera.nameAr}" وربطها بالسحابة (${boundTenant}).`
+          : `تمت إضافة كاميرا "${boundCamera.nameAr}" محلياً (${boundTenant}).`
+        : cloudSaved
+          ? `Camera "${boundCamera.nameEn}" added and synced to Supabase (${boundTenant}).`
+          : `Camera "${boundCamera.nameEn}" added locally (${boundTenant}).`,
       'ok'
     );
   };
@@ -827,7 +951,7 @@ export default function App() {
                 sources={ipSources}
                 onProbe={handleProbeIpSource}
                 onDelete={handleDeleteIpSource}
-                onOpenAddModal={() => setShowAddCameraModal(true)}
+                onOpenAddModal={handleAddCamera}
               />
             </div>
           )}
@@ -853,11 +977,14 @@ export default function App() {
         </main>
       </div>
 
-      {/* حوار إضافة كاميرا موحّدة (هواتف + Dahua/Hikvision IP) */}
+      {/* حوار إضافة كاميرا (طريقتان حصراً: بحث Wi-Fi أو مسح باركود QR) */}
       <AddCameraModal
         locale={locale}
         isOpen={showAddCameraModal}
         familyGroupId={familyGroupId}
+        tenantSlug={activeTenantSlug}
+        camerasCount={cameras.length}
+        maxCameras={activePlan.maxCameras}
         onClose={() => setShowAddCameraModal(false)}
         onSaveCamera={handleSaveUnifiedCamera}
       />

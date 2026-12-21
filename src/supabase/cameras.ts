@@ -1,4 +1,5 @@
 import { supabase, isSupabaseReady } from './client';
+import type { CameraKind } from '../types';
 
 export interface SupabaseCameraRow {
   id?: string;
@@ -8,27 +9,54 @@ export interface SupabaseCameraRow {
   owner_user_id?: string | null;
   whep_path?: string | null;
   camera_type?: 'phone' | 'ip' | 'simulated' | 'device';
+  camera_kind?: CameraKind;
+  tenant_property?: string;
+  stream_config?: Record<string, unknown>;
   is_active?: boolean;
   last_heartbeat?: string | null;
   signal_strength?: number;
   created_at?: string;
 }
 
-export async function getCameras(familyGroupId: string): Promise<SupabaseCameraRow[]> {
+/**
+ * جلب الكاميرات المرتبطة بمجموعة العائلة ومعرّف العقار (tenant_slug / tenant_property)
+ */
+export async function getCameras(
+  familyGroupId: string,
+  tenantSlug?: string
+): Promise<SupabaseCameraRow[]> {
   if (!isSupabaseReady || !supabase) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from('cameras')
     .select('*')
     .eq('family_group_id', familyGroupId)
     .order('created_at', { ascending: true });
+
+  if (tenantSlug && tenantSlug !== 'all') {
+    query = query.eq('tenant_property', tenantSlug);
+  }
+
+  const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as SupabaseCameraRow[];
 }
 
-export async function addCamera(camera: SupabaseCameraRow): Promise<SupabaseCameraRow> {
+/**
+ * إضافة كاميرا إلى Supabase مع التحقق من حد الخطة وربط tenant_property وfamily_group_id
+ */
+export async function addCamera(
+  camera: SupabaseCameraRow,
+  tenantSlug?: string
+): Promise<SupabaseCameraRow> {
   if (!isSupabaseReady || !supabase) {
     throw new Error('وضع Supabase غير مفعّل');
   }
+
+  const resolvedTenant = tenantSlug && tenantSlug !== 'all'
+    ? tenantSlug
+    : camera.tenant_property && camera.tenant_property !== 'all'
+      ? camera.tenant_property
+      : 'main-home';
 
   // التحقق من حدود الخطة
   const { data: sub } = await supabase
@@ -49,25 +77,43 @@ export async function addCamera(camera: SupabaseCameraRow): Promise<SupabaseCame
     throw new Error(`تجاوزت الحد المسموح (${maxCameras} كاميرا)`);
   }
 
+  const payload: SupabaseCameraRow = {
+    ...camera,
+    tenant_property: resolvedTenant,
+    stream_config: {
+      ...(camera.stream_config ?? {}),
+      tenant_slug: resolvedTenant,
+    },
+  };
+
   const { data, error } = await supabase
     .from('cameras')
-    .insert([camera])
+    .insert([payload])
     .select()
     .single();
   if (error) throw error;
   return data as SupabaseCameraRow;
 }
 
-export async function deleteCamera(cameraId: string): Promise<void> {
+export async function deleteCamera(cameraId: string, tenantSlug?: string): Promise<void> {
   if (!isSupabaseReady || !supabase) return;
-  const { error } = await supabase.from('cameras').delete().eq('id', cameraId);
+  let query = supabase.from('cameras').delete().eq('id', cameraId);
+  if (tenantSlug && tenantSlug !== 'all') {
+    query = query.eq('tenant_property', tenantSlug);
+  }
+  const { error } = await query;
   if (error) throw error;
 }
 
-export async function heartbeat(cameraId: string): Promise<void> {
+export async function heartbeat(cameraId: string, tenantSlug?: string): Promise<void> {
   if (!isSupabaseReady || !supabase) return;
-  await supabase
+  let query = supabase
     .from('cameras')
     .update({ last_heartbeat: new Date().toISOString() })
     .eq('id', cameraId);
+  if (tenantSlug && tenantSlug !== 'all') {
+    query = query.eq('tenant_property', tenantSlug);
+  }
+  await query;
 }
+

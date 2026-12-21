@@ -22,12 +22,36 @@ export type IpCameraVendor = 'dahua' | 'hikvision' | 'generic' | 'onvif';
 
 export interface StreamConfig {
   room?: string;
+  deviceId?: string;
+  tenantSlug?: string;
   whepUrl?: string;
   whipUrl?: string;
   hlsUrl?: string;
   vendor?: IpCameraVendor;
   mediamtxPath?: string;
   maskedRtspUrl?: string;
+  discoverySource?: 'wifi_scan' | 'qr_scan';
+}
+
+/** مرشح كاميرا مكتشف عبر البحث المحلي Wi-Fi أو مسح باركود QR */
+export interface DiscoveredCameraCandidate {
+  id: string;
+  deviceId: string;
+  roomCode: string;
+  nameAr: string;
+  nameEn: string;
+  source: 'wifi_scan' | 'qr_scan';
+  kind: CameraKind;
+  signalPct?: number;
+  ipHint?: string;
+  vendor?: IpCameraVendor;
+  mediamtxPath?: string;
+  whepUrl?: string;
+  hlsUrl?: string;
+  locationAr?: string;
+  locationEn?: string;
+  device?: string;
+  announcedBy?: 'mediamtx' | 'local_p2p' | 'qr_payload';
 }
 
 export interface IpCameraSourceItem {
@@ -79,6 +103,10 @@ export interface CameraItem {
   cameraKind?: CameraKind;
   streamConfig?: StreamConfig;
   tenantProperty?: string;
+  /** معرّفات الاكتشاف والإقران الإلزامية للكاميرات المضافة عبر Wi-Fi / QR */
+  roomCode?: string;
+  deviceId?: string;
+  tenantSlug?: string;
 }
 
 export interface SecurityEvent {
