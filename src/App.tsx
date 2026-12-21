@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -35,7 +35,11 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { isSupabaseReady, supabase } from './supabase/client';
 import { getCurrentUser, onAuthChange, signOut as supabaseSignOut } from './supabase/auth';
 import { addEvent as addSupabaseEvent, getEvents as getSupabaseEvents, subscribeToNewEvents } from './supabase/events';
-import { initOfflineSync } from './offline/sync';
+import {
+  flushPendingEvents,
+  getPendingEventsCount,
+  initOfflineSync,
+} from './offline/sync';
 import type {
   CameraItem,
   FamilyAccount,
@@ -95,6 +99,8 @@ export default function App() {
   const [userEmail, setUserEmail] = useState<string | null>('admin@raqeeb.local');
   const [authSource, setAuthSource] = useState<'demo' | 'supabase'>('demo');
   const [familyGroupId, setFamilyGroupId] = useState<string | null>(null);
+  const familyGroupIdRef = useRef<string | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => getPendingEventsCount());
   const [section, setSection] = useState<NavSection>(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('section');
@@ -156,16 +162,24 @@ export default function App() {
     window.setTimeout(() => setToast(null), 4000);
   };
 
+  useEffect(() => {
+    familyGroupIdRef.current = familyGroupId;
+  }, [familyGroupId]);
+
   // Initialize offline sync queue for Supabase events
   useEffect(() => {
-    return initOfflineSync((count) => {
-      pushToast(
-        locale === 'ar'
-          ? `تمت مزامنة ${count} حدث مع Supabase`
-          : `Synced ${count} queued events to Supabase`,
-        'ok'
-      );
-    });
+    return initOfflineSync(
+      () => familyGroupIdRef.current,
+      (count) => {
+        pushToast(
+          locale === 'ar'
+            ? `تمت مزامنة ${count} حدث مع Supabase`
+            : `Synced ${count} queued events to Supabase`,
+          'ok'
+        );
+      },
+      (pending) => setPendingSyncCount(pending)
+    );
   }, [locale]);
 
   // Listen to Supabase Auth state and hydrate cloud session if signed in
@@ -323,6 +337,13 @@ export default function App() {
       synced: isOnline,
     };
     setEvents((prev) => [newEvent, ...prev]);
+    if (authSource === 'supabase' && familyGroupId) {
+      addSupabaseEvent({
+        family_group_id: familyGroupId,
+        event_type: 'snapshot',
+        details: newEvent.titleAr,
+      }).catch(() => {});
+    }
     pushToast(
       locale === 'ar' ? 'تم تنزيل اللقطة بصيغة PNG بنجاح.' : 'Snapshot downloaded as PNG.',
       'ok'
@@ -674,15 +695,35 @@ export default function App() {
         </main>
       </div>
 
-      {/* Offline Indicator */}
-      {!isOnline && (
-        <div className="fixed bottom-4 start-4 z-50 flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg">
-          <WifiOff className="w-3.5 h-3.5" />
+      {/* Offline & Pending Sync Indicator */}
+      {(!isOnline || pendingSyncCount > 0) && (
+        <div className="fixed bottom-4 start-4 z-50 flex items-center gap-2.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg border border-amber-500">
+          <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span>
-            {locale === 'ar'
-              ? 'وضع غير متصل — تُحفظ الأحداث محلياً للمزامنة لاحقاً'
-              : 'Offline mode — events cached locally'}
+            {!isOnline
+              ? locale === 'ar'
+                ? 'وضع غير متصل — تُحفظ الأحداث محلياً'
+                : 'Offline mode — caching locally'
+              : locale === 'ar'
+                ? 'أحداث بانتظار المزامنة'
+                : 'Pending cloud sync'}
           </span>
+          {pendingSyncCount > 0 && (
+            <span className="rounded bg-black/25 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
+              {pendingSyncCount}
+            </span>
+          )}
+          {isOnline && pendingSyncCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                flushPendingEvents(() => familyGroupIdRef.current).catch(() => {});
+              }}
+              className="underline underline-offset-2 hover:opacity-90 cursor-pointer whitespace-nowrap"
+            >
+              {locale === 'ar' ? 'مزامنة الآن' : 'Sync now'}
+            </button>
+          )}
         </div>
       )}
 
