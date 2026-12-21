@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  AppWindow,
   BarChart3,
   CreditCard,
   Download,
@@ -516,6 +517,16 @@ export default function App() {
               </button>
             );
           })}
+          <a
+            href="/integrated.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap text-slate-700 dark:text-slate-200 hover:bg-sky-600/10 sap-focus"
+          >
+            <AppWindow className="w-4 h-4 shrink-0" style={{ color: 'var(--raqeeb-accent-gold)' }} />
+            <span>{locale === 'ar' ? 'التطبيق المدمج (نسخة واحدة)' : 'Integrated Single-File'}</span>
+          </a>
         </nav>
 
         {/* Compact Plan Usage Summary */}
@@ -628,6 +639,22 @@ export default function App() {
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+            <a
+              href="/integrated.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              title={locale === 'ar' ? 'فتح التطبيق المدمج' : 'Open Integrated Single-File App'}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sap-focus hover:opacity-90"
+              style={{
+                borderColor: 'var(--sapBrandColor)',
+                color: 'var(--sapBrandColor)',
+              }}
+            >
+              <AppWindow className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {locale === 'ar' ? 'المدمج' : 'Integrated'}
+              </span>
+            </a>
             <a
               href="/api/download-starter"
               download="raqeeb-starter.zip"

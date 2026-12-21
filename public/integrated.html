@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رقيب — التطبيق المدمج (Single-File)</title>
+  <meta name="theme-color" content="#0A192F" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== SAP Fiori / Horizon Design Tokens (Light + Dark) ===== */
+    :root {
+      --sapBackgroundColor: #F5F6F7;
+      --sapBaseColor: #FFFFFF;
+      --sapTile_Background: #FFFFFF;
+      --sapShell_Background: #354A5F;
+      --sapBrandColor: #0A6ED1;
+      --sapActiveColor: #0854A0;
+      --sapPositiveColor: #107E3E;
+      --sapCriticalColor: #E9730C;
+      --sapNegativeColor: #BB0000;
+      --sapInformativeColor: #0A6ED1;
+      --sapTextColor: #32363A;
+      --sapContent_LabelColor: #6A6D70;
+      --sapContent_ContrastTextColor: #FFFFFF;
+      --sapList_BorderColor: #E5E5E5;
+      --sapRadius-S: 4px;
+      --sapRadius-M: 6px;
+      --sapRadius-L: 8px;
+      --sapShadow-S: 0 1px 2px rgba(0, 0, 0, 0.08);
+      --sapShadow-M: 0 2px 8px rgba(0, 0, 0, 0.14);
+      --sapShadow-L: 0 6px 24px rgba(0, 0, 0, 0.22);
+      --sapFontFamily: 'Cairo', 'IBM Plex Sans Arabic', '72', Arial, sans-serif;
+      --raqeeb-navy: #0A192F;
+      --raqeeb-gold: #D4A017;
+    }
+
+    [data-theme="dark"] {
+      --sapBackgroundColor: #1C2228;
+      --sapBaseColor: #232A31;
+      --sapTile_Background: #232A31;
+      --sapShell_Background: #0A192F;
+      --sapBrandColor: #4DB1FF;
+      --sapActiveColor: #7BC2FF;
+      --sapPositiveColor: #36A41D;
+      --sapCriticalColor: #F58B00;
+      --sapNegativeColor: #FF5252;
+      --sapInformativeColor: #4DB1FF;
+      --sapTextColor: #F5F6F7;
+      --sapContent_LabelColor: #B6BCC3;
+      --sapList_BorderColor: #3A424C;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sapFontFamily);
+      background: var(--sapBackgroundColor);
+      color: var(--sapTextColor);
+      min-height: 100vh;
+    }
+    a, button, input, select, textarea { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--sapBrandColor); outline-offset: 2px; }
+
+    /* ===== Shell Bar ===== */
+    .shell {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--sapShell_Background);
+      color: var(--sapContent_ContrastTextColor);
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      padding: 10px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .shell-brand { display: flex; align-items: center; gap: 10px; }
+    .logo-badge {
+      width: 34px; height: 34px; border-radius: var(--sapRadius-M);
+      background: rgba(77,177,255,0.18); border: 1px solid rgba(77,177,255,0.35);
+      display: flex; align-items: center; justify-content: center; font-weight: 700; color: #4DB1FF;
+    }
+    .shell-title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .shell-sub { font-size: 11px; opacity: 0.78; }
+    .shell-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* ===== Controls ===== */
+    .sap-card {
+      background: var(--sapTile_Background);
+      border: 1px solid var(--sapList_BorderColor);
+      border-radius: var(--sapRadius-M);
+      box-shadow: var(--sapShadow-S);
+    }
+    .sap-input, .sap-select {
+      height: 34px; padding: 0 10px;
+      border-radius: var(--sapRadius-S);
+      border: 1px solid var(--sapList_BorderColor);
+      background: var(--sapBaseColor);
+      color: var(--sapTextColor);
+      font-size: 12px;
+    }
+    .sap-btn {
+      height: 34px; padding: 0 12px;
+      border-radius: var(--sapRadius-S);
+      border: 1px solid var(--sapList_BorderColor);
+      background: var(--sapBaseColor);
+      color: var(--sapTextColor);
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none; white-space: nowrap;
+    }
+    .sap-btn:hover { opacity: 0.9; }
+    .sap-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .sap-btn-primary { background: #0A6ED1; border-color: #0A6ED1; color: #fff; }
+    .sap-btn-gold { background: var(--raqeeb-gold); border-color: var(--raqeeb-gold); color: #0A192F; }
+    .sap-btn-danger { background: var(--sapNegativeColor); border-color: var(--sapNegativeColor); color: #fff; }
+    .sap-btn-ok { background: var(--sapPositiveColor); border-color: var(--sapPositiveColor); color: #fff; }
+
+    /* ===== Tabs ===== */
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 10px 16px;
+      background: var(--sapBaseColor);
+      border-bottom: 1px solid var(--sapList_BorderColor);
+    }
+    .tab-btn {
+      padding: 7px 14px; border-radius: var(--sapRadius-S);
+      border: 1px solid transparent; background: transparent;
+      color: var(--sapContent_LabelColor); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--sapBrandColor);
+      background: rgba(10,110,209,0.12);
+      border-color: rgba(10,110,209,0.35);
+    }
+
+    /* ===== Layout ===== */
+    .container { max-width: 1380px; margin: 0 auto; padding: 18px 16px 72px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .space-between { justify-content: space-between; }
+    .muted { color: var(--sapContent_LabelColor); font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; direction: ltr; unicode-bidi: embed; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+
+    /* ===== Camera Card ===== */
+    .cam-card { overflow: hidden; display: flex; flex-direction: column; }
+    .cam-view {
+      position: relative; aspect-ratio: 16 / 9; background: #0B1220;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .cam-view video, .cam-view canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cam-overlay-top {
+      position: absolute; inset: 0 0 auto 0; padding: 8px 10px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.72), transparent);
+      display: flex; align-items: center; justify-content: space-between;
+      color: #fff; font-size: 11px; direction: ltr;
+    }
+    .cam-overlay-bot {
+      position: absolute; inset: auto 0 0 0; padding: 8px 10px;
+      background: linear-gradient(to top, rgba(0,0,0,0.82), transparent);
+      color: #fff; font-size: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
+    }
+    .cam-actions {
+      padding: 10px; border-top: 1px solid var(--sapList_BorderColor);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between;
+    }
+
+    /* ===== Table ===== */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--sapList_BorderColor); }
+    th { color: var(--sapContent_LabelColor); font-weight: 700; white-space: nowrap; }
+
+    /* ===== Modal ===== */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto;
+      background: var(--sapBaseColor); border: 1px solid var(--sapList_BorderColor);
+      border-radius: var(--sapRadius-L); box-shadow: var(--sapShadow-L); padding: 18px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--sapContent_LabelColor); }
+
+    /* ===== Toast & Offline Bar ===== */
+    #toast {
+      position: fixed; bottom: 16px; inset-inline-end: 16px; z-index: 90;
+      padding: 10px 16px; border-radius: var(--sapRadius-M);
+      background: var(--sapBrandColor); color: #fff; font-size: 12px; font-weight: 700;
+      box-shadow: var(--sapShadow-L); display: none; max-width: 340px;
+    }
+    #offlineBar {
+      position: fixed; bottom: 16px; inset-inline-start: 16px; z-index: 85;
+      padding: 8px 14px; border-radius: var(--sapRadius-M);
+      background: var(--sapCriticalColor); color: #fff; font-size: 12px; font-weight: 700;
+      box-shadow: var(--sapShadow-M); display: none; gap: 8px; align-items: center;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .night { filter: grayscale(1) contrast(1.25) brightness(0.95); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Shell Bar (SAP Horizon) -->
+  <header class="shell">
+    <div class="shell-brand">
+      <div class="logo-badge">ر</div>
+      <div>
+        <h1 class="shell-title">رقيب — التطبيق المدمج (Single-File)</h1>
+        <div class="shell-sub" id="sessionInfo">يعمل محلياً بدون Build • ذاكرة الجلسة نشطة</div>
+      </div>
+    </div>
+    <div class="shell-controls">
+      <select id="propertySelect" class="sap-select" aria-label="العقار">
+        <option value="all">جميع العقارات</option>
+        <option value="main-home">المنزل الرئيسي (main-home)</option>
+        <option value="annex">الملحق (annex)</option>
+        <option value="gate-yard">البوابة والفناء (gate-yard)</option>
+      </select>
+      <select id="roleSelect" class="sap-select" aria-label="الدور">
+        <option value="owner">الدور: مالك</option>
+        <option value="admin">الدور: مدير</option>
+        <option value="supervisor">الدور: مشرف</option>
+        <option value="viewer">الدور: مشاهد</option>
+        <option value="sender">الدور: مرسل</option>
+      </select>
+      <button type="button" id="themeBtn" class="sap-btn" title="تبديل المظهر">☀️ / 🌙</button>
+      <button type="button" id="dirBtn" class="sap-btn" title="RTL / LTR">LTR</button>
+      <a href="/" class="sap-btn" title="العودة لتطبيق React">تطبيق React</a>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="live">البث المباشر</button>
+    <button type="button" class="tab-btn" data-tab="sender">وضع الإرسال (P2P / WHIP)</button>
+    <button type="button" class="tab-btn" data-tab="events">سجل الأحداث</button>
+    <button type="button" class="tab-btn" data-tab="remote">التحكم عن بُعد (MediaMTX)</button>
+    <button type="button" class="tab-btn" data-tab="settings">الصلاحيات و Supabase</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: Live Cameras -->
+    <section id="tab-live" class="section active">
+      <div class="row space-between" style="margin-bottom: 14px;">
+        <div>
+          <h2 style="margin:0; font-size:18px;">شبكة الكاميرات الموحّدة</h2>
+          <p class="muted" id="liveSummary" style="margin:4px 0 0;">6 أنواع مدعومة: simulated, local_device, phone_p2p, phone_whip, ip_camera, hls</p>
+        </div>
+        <div class="row">
+          <button type="button" id="wakeLockBtn" class="sap-btn">إبقاء الشاشة نشطة</button>
+          <button type="button" id="ecoBtn" class="sap-btn">توفير البطارية: إيقاف</button>
+          <button type="button" id="openAddBtn" class="sap-btn sap-btn-primary">+ إضافة كاميرا</button>
+        </div>
+      </div>
+      <div id="cameraGrid" class="grid"></div>
+    </section>
+
+    <!-- TAB 2: Sender Mode -->
+    <section id="tab-sender" class="section">
+      <div class="sap-card" style="padding:18px; max-width:780px;">
+        <h2 style="margin-top:0; font-size:17px;">وضع الإرسال من هذا الجهاز (P2P / WHIP)</h2>
+        <p class="muted">حوّل هذا الهاتف أو المتصفح إلى كاميرا مراقبة مباشرة بدون تطبيق إضافي.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="senderRoom">رمز الغرفة (PeerJS)</label>
+            <input id="senderRoom" class="sap-input mono" value="raqeeb-room-1" />
+          </div>
+          <div class="field">
+            <label for="senderWhipUrl">رابط WHIP (MediaMTX اختياري)</label>
+            <input id="senderWhipUrl" class="sap-input mono" value="http://localhost:8889/cam1/whip" />
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <button type="button" id="startLocalSendBtn" class="sap-btn sap-btn-primary">تشغيل كاميرا الجهاز</button>
+          <button type="button" id="startP2PSendBtn" class="sap-btn sap-btn-ok">بث عبر PeerJS</button>
+          <button type="button" id="startWhipSendBtn" class="sap-btn sap-btn-gold">بث عبر WHIP</button>
+          <button type="button" id="stopSendBtn" class="sap-btn sap-btn-danger" disabled>إيقاف</button>
+        </div>
+        <div class="cam-view" style="border-radius:var(--sapRadius-M); border:1px solid var(--sapList_BorderColor);">
+          <video id="senderVideo" autoplay playsinline muted></video>
+        </div>
+        <p id="senderStatus" class="muted" style="margin-top:10px;">الحالة: متوقف</p>
+      </div>
+    </section>
+
+    <!-- TAB 3: Events Log -->
+    <section id="tab-events" class="section">
+      <div class="sap-card" style="overflow:hidden;">
+        <div class="row space-between" style="padding:14px 16px; border-bottom:1px solid var(--sapList_BorderColor);">
+          <div>
+            <h2 style="margin:0; font-size:17px;">سجل الأحداث وطابور الأوفلاين</h2>
+            <p class="muted" id="eventsMeta" style="margin:4px 0 0;">محفوظ محلياً في localStorage مع دعم التصدير CSV / JSON.</p>
+          </div>
+          <div class="row">
+            <button type="button" id="exportCsvBtn" class="sap-btn">تصدير CSV</button>
+            <button type="button" id="exportJsonBtn" class="sap-btn">تصدير JSON</button>
+            <button type="button" id="clearEventsBtn" class="sap-btn sap-btn-danger">مسح السجل</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>الكاميرا</th>
+                <th>النوع</th>
+                <th>التفاصيل</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MediaMTX Remote API -->
+    <section id="tab-remote" class="section">
+      <div class="sap-card" style="padding:18px; max-width:820px;">
+        <h2 style="margin-top:0; font-size:17px;">التحكم عن بُعد بخادم MediaMTX (:9997)</h2>
+        <p class="muted">تحقّق من المسارات النشطة على خادم MediaMTX المحلي أو خلف نفق آمن (لا تكشف المنفذ للإنترنت العام بدون حماية).</p>
+        <div class="row" style="margin-bottom:14px;">
+          <input id="mtxApiInput" class="sap-input mono" style="flex:1; min-width:240px;" value="http://127.0.0.1:9997" />
+          <button type="button" id="mtxCheckBtn" class="sap-btn sap-btn-primary">فحص الحالة</button>
+        </div>
+        <pre id="mtxOutput" class="sap-card mono" style="padding:12px; font-size:11px; margin:0; max-height:260px; overflow:auto; white-space:pre-wrap;">اضغط "فحص الحالة" لجلب /v3/paths/list</pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: Permissions & Optional Supabase -->
+    <section id="tab-settings" class="section">
+      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">
+        <div class="sap-card" style="padding:18px;">
+          <h2 style="margin-top:0; font-size:17px;">مصفوفة الصلاحيات (RBAC)</h2>
+          <p class="muted" id="activeRoleDesc"></p>
+          <table>
+            <thead><tr><th>الدور</th><th>عرض</th><th>لقطة/تسجيل</th><th>إضافة/IP</th><th>بث</th></tr></thead>
+            <tbody>
+              <tr><td>owner (مالك)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>admin (مدير)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>supervisor (مشرف)</td><td>✓</td><td>✓</td><td>✗</td><td>✗</td></tr>
+              <tr><td>viewer (مشاهد)</td><td>✓</td><td>✗</td><td>✗</td><td>✗</td></tr>
+              <tr><td>sender (مرسل)</td><td>✗</td><td>✗</td><td>✗</td><td>✓</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sap-card" style="padding:18px;">
+          <h2 style="margin-top:0; font-size:17px;">ربط Supabase اختياري (REST)</h2>
+          <p class="muted">تُحفظ الإعدادات محلياً في المتصفح فقط لمزامنة طابور الأحداث عند الطلب — بدون إعادة تحميل.</p>
+          <div class="field">
+            <label for="sbUrl">Supabase URL</label>
+            <input id="sbUrl" class="sap-input mono" placeholder="https://YOUR-PROJECT.supabase.co" />
+          </div>
+          <div class="field">
+            <label for="sbKey">Anon / Publishable Key</label>
+            <input id="sbKey" type="password" class="sap-input mono" placeholder="مفتاح anon العام فقط" />
+          </div>
+          <div class="field">
+            <label for="sbGroup">Tenant Slug (اختياري)</label>
+            <input id="sbGroup" class="sap-input mono" placeholder="main-home أو default" />
+          </div>
+          <div class="row">
+            <button type="button" id="saveSbBtn" class="sap-btn sap-btn-primary">حفظ الإعدادات</button>
+            <button type="button" id="syncSbBtn" class="sap-btn sap-btn-ok">مزامنة الطابور</button>
+            <button type="button" id="clearSbBtn" class="sap-btn">مسح</button>
+          </div>
+          <p id="sbStatus" class="muted" style="margin-top:10px;">الوضع الحالي: محلي بالكامل (localStorage)</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Camera Modal -->
+  <div id="addModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="row space-between" style="margin-bottom:12px;">
+        <h3 style="margin:0;">إضافة كاميرا جديدة</h3>
+        <button type="button" id="closeAddBtn" class="sap-btn">إغلاق</button>
+      </div>
+      <form id="addCamForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="camKind">نوع الكاميرا</label>
+            <select id="camKind" class="sap-select">
+              <option value="simulated">simulated — محاكاة</option>
+              <option value="local_device">local_device — كاميرا هذا الجهاز</option>
+              <option value="phone_p2p">phone_p2p — هاتف (PeerJS)</option>
+              <option value="phone_whip">phone_whip — هاتف (WHIP/MediaMTX)</option>
+              <option value="ip_camera">ip_camera — Dahua/Hikvision (RTSP→MediaMTX)</option>
+              <option value="hls">hls — رابط بث m3u8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="camName">اسم الكاميرا *</label>
+            <input id="camName" class="sap-input" required placeholder="مثال: بوابة الشارع" />
+          </div>
+          <div class="field">
+            <label for="camProp">العقار</label>
+            <select id="camProp" class="sap-select">
+              <option value="main-home">المنزل الرئيسي</option>
+              <option value="annex">الملحق</option>
+              <option value="gate-yard">البوابة والفناء</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" id="grpRoom" style="display:none;">
+          <label for="camRoom">رمز الغرفة (PeerJS)</label>
+          <input id="camRoom" class="sap-input mono" value="raqeeb-room-1" />
+        </div>
+        <div class="field" id="grpRtsp" style="display:none;">
+          <label for="camRtsp">رابط RTSP (يُقنّع فوراً قبل الحفظ)</label>
+          <input id="camRtsp" type="password" class="sap-input mono" placeholder="rtsp://user:pass@192.168.1.50:554/..." />
+        </div>
+        <div class="field" id="grpWhep" style="display:none;">
+          <label for="camWhep">رابط WHEP (MediaMTX)</label>
+          <input id="camWhep" class="sap-input mono" value="http://localhost:8889/cam1/whep" />
+        </div>
+        <div class="field" id="grpHls" style="display:none;">
+          <label for="camHls">رابط HLS (.m3u8)</label>
+          <input id="camHls" class="sap-input mono" value="http://localhost:8888/cam1/index.m3u8" />
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-top:14px;">
+          <button type="button" id="cancelAddBtn" class="sap-btn">إلغاء</button>
+          <button type="submit" class="sap-btn sap-btn-primary">حفظ الكاميرا</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="offlineBar" role="status">
+    <span>⚠ وضع عدم الاتصال — تُحفظ الأحداث محلياً</span>
+    <span id="offlineCount" class="mono">0</span>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const KEYS = {
+      cameras: 'raqeeb_integrated_cams_v1',
+      events: 'raqeeb_integrated_events_v1',
+      prop: 'raqeeb_integrated_prop_v1',
+      role: 'raqeeb_integrated_role_v1',
+      sb: 'raqeeb_integrated_sb_v1',
+      prefs: 'raqeeb_integrated_prefs_v1',
+    };
+
+    const ROLES = {
+      owner: { label: 'مالك', desc: 'صلاحيات كاملة تشمل الإضافة والتسجيل والبث وإدارة كاميرات IP.', view: true, snap: true, add: true, send: true },
+      admin: { label: 'مدير', desc: 'إدارة الكاميرات والتسجيل والبث وMediaMTX.', view: true, snap: true, add: true, send: true },
+      supervisor: { label: 'مشرف', desc: 'مشاهدة والتقاط لقطات وتسجيل فيديو فقط.', view: true, snap: true, add: false, send: false },
+      viewer: { label: 'مشاهد', desc: 'مشاهدة البث المباشر فقط بدون تعديل أو تسجيل.', view: true, snap: false, add: false, send: false },
+      sender: { label: 'مرسل', desc: 'مخصص لهاتف البث فقط عبر P2P أو WHIP.', view: false, snap: false, add: false, send: true },
+    };
+
+    const KINDS = {
+      simulated: { code: 'SIM', label: 'محاكاة', bg: 'rgba(148,163,184,0.28)', color: '#E2E8F0', dot: '#94A3B8' },
+      local_device: { code: 'LOCAL', label: 'جهاز محلي', bg: 'rgba(148,163,184,0.28)', color: '#F8FAFC', dot: '#CBD5E1' },
+      phone_p2p: { code: 'P2P', label: 'هاتف P2P', bg: 'rgba(16,126,62,0.3)', color: '#D1FAE5', dot: '#36A41D' },
+      phone_whip: { code: 'WHIP', label: 'هاتف WHIP', bg: 'rgba(10,110,209,0.3)', color: '#DBEAFE', dot: '#4DB1FF' },
+      ip_camera: { code: 'IP Cam', label: 'Dahua/Hikvision', bg: 'rgba(212,160,23,0.3)', color: '#FEF3C7', dot: '#D4A017' },
+      hls: { code: 'HLS', label: 'بث HLS', bg: 'rgba(124,58,237,0.3)', color: '#EDE9FE', dot: '#A78BFA' },
+    };
+
+    const DEFAULT_CAMERAS = [
+      { id: 'int-cam-1', name: 'المدخل الرئيسي', kind: 'phone_p2p', property: 'main-home', room: 'raqeeb-front-01', night: false },
+      { id: 'int-cam-2', name: 'غرفة المعيشة', kind: 'simulated', property: 'annex', night: false },
+      { id: 'int-cam-3', name: 'المرآب (Dahua IP)', kind: 'ip_camera', property: 'gate-yard', maskedRtsp: 'rtsp://***:***@192.168.1.50:554/cam/realmonitor?channel=1&subtype=1', whepUrl: 'http://localhost:8889/dahua_garage/whep', hlsUrl: 'http://localhost:8888/dahua_garage/index.m3u8', night: true },
+    ];
+
+    const DEFAULT_EVENTS = [
+      { id: 'ev-1', ts: new Date(Date.now() - 4 * 60000).toISOString(), camera: 'المدخل الرئيسي', type: 'motion', detail: 'حركة تجريبية عند البوابة', synced: true },
+      { id: 'ev-2', ts: new Date(Date.now() - 18 * 60000).toISOString(), camera: 'غرفة المعيشة', type: 'snapshot', detail: 'لقطة دورية جاهزة', synced: false },
+    ];
+
+    function safeRead(k, fb) {
+      try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; }
+    }
+    function safeWrite(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    }
+    function maskRtsp(url) {
+      return (url || '').trim().replace(/^(rtsp[s]?:\/\/)([^:@/\s]+):([^@/\s]+)@/i, '$1***:***@');
+    }
+
+    const state = {
+      cameras: safeRead(KEYS.cameras, DEFAULT_CAMERAS),
+      events: safeRead(KEYS.events, DEFAULT_EVENTS),
+      prefs: Object.assign(
+        {
+          role: safeRead(KEYS.role, 'owner'),
+          property: safeRead(KEYS.prop, 'all'),
+          theme: 'dark',
+          dir: 'rtl',
+          eco: false,
+          mtx: 'http://127.0.0.1:9997',
+        },
+        safeRead(KEYS.prefs, {})
+      ),
+      sb: safeRead(KEYS.sb, { url: '', key: '', tenantSlug: 'default' }),
+      wakeLock: null,
+      senderStream: null,
+      senderPeer: null,
+      senderPc: null,
+      simTimers: [],
+      recorders: {},
+      nightState: {},
+    };
+
+    if (!Array.isArray(state.cameras)) state.cameras = DEFAULT_CAMERAS;
+    if (!Array.isArray(state.events)) state.events = DEFAULT_EVENTS;
+
+    function toast(msg, tone) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = tone === 'ok' ? 'var(--sapPositiveColor)' : tone === 'warn' ? 'var(--sapCriticalColor)' : tone === 'err' ? 'var(--sapNegativeColor)' : '#0A6ED1';
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function addEvent(camera, type, detail) {
+      const ev = { id: 'ev-' + Date.now(), ts: new Date().toISOString(), camera, type, detail, synced: false };
+      state.events.unshift(ev);
+      safeWrite(KEYS.events, state.events);
+      renderEvents();
+      updateOfflineBar();
+    }
+
+    function loadScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector('script[data-dyn="' + src + '"]')) { resolve(); return; }
+        const s = document.createElement('script');
+        s.src = src; s.async = true; s.dataset.dyn = src;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('CDN unreachable: ' + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    function applyPrefs() {
+      document.documentElement.setAttribute('data-theme', state.prefs.theme);
+      document.documentElement.setAttribute('dir', state.prefs.dir);
+      document.documentElement.lang = state.prefs.dir === 'rtl' ? 'ar' : 'en';
+      document.getElementById('dirBtn').textContent = state.prefs.dir === 'rtl' ? 'LTR' : 'RTL';
+      document.getElementById('roleSelect').value = ROLES[state.prefs.role] ? state.prefs.role : 'owner';
+      document.getElementById('propertySelect').value = state.prefs.property || 'all';
+      document.getElementById('mtxApiInput').value = state.prefs.mtx || 'http://127.0.0.1:9997';
+      document.getElementById('ecoBtn').textContent = 'توفير البطارية: ' + (state.prefs.eco ? 'نشط' : 'إيقاف');
+      const r = ROLES[state.prefs.role] || ROLES.owner;
+      document.getElementById('activeRoleDesc').textContent = 'الدور النشط (' + r.label + '): ' + r.desc;
+      document.getElementById('openAddBtn').disabled = !r.add;
+      document.getElementById('sessionInfo').textContent = 'الدور: ' + r.label + ' • الكاميرات: ' + state.cameras.length + ' • بدون Build';
+      safeWrite(KEYS.prop, state.prefs.property || 'all');
+      safeWrite(KEYS.role, ROLES[state.prefs.role] ? state.prefs.role : 'owner');
+      safeWrite(KEYS.prefs, state.prefs);
+    }
+
+    function updateOfflineBar() {
+      const pending = state.events.filter((e) => !e.synced).length;
+      const bar = document.getElementById('offlineBar');
+      document.getElementById('offlineCount').textContent = String(pending);
+      bar.style.display = !navigator.onLine ? 'flex' : 'none';
+    }
+
+    function drawSimulatedFrame(canvas, cam, tick) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const w = canvas.width, h = canvas.height;
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0F172A');
+      grad.addColorStop(1, '#1E293B');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(77,177,255,0.16)'; ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      const rx = (w * 0.15) + ((tick * 6) % (w * 0.7));
+      const ry = h * 0.48 + Math.sin(tick * 0.25) * 28;
+      ctx.fillStyle = 'rgba(77,177,255,0.22)'; ctx.beginPath(); ctx.arc(rx, ry, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#4DB1FF'; ctx.lineWidth = 2; ctx.strokeRect(rx - 22, ry - 22, 44, 44);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = '600 13px monospace';
+      ctx.fillText(cam.id.toUpperCase() + '  •  ' + new Date().toLocaleTimeString('en-GB'), 14, h - 14);
+    }
+
+    function clearSimTimers() {
+      state.simTimers.forEach((id) => clearInterval(id));
+      state.simTimers = [];
+    }
+
+    function captureFromEl(el, cam) {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+      const ctx = c.getContext('2d');
+      try { ctx.drawImage(el, 0, 0, c.width, c.height); } catch { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, c.width, c.height); }
+      const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'raqeeb-' + cam.id + '.png'; a.click();
+      addEvent(cam.name, 'snapshot', 'تم تنزيل لقطة PNG');
+      toast('تم حفظ اللقطة PNG', 'ok');
+    }
+
+    function toggleRecord(el, cam, btn) {
+      if (state.recorders[cam.id]) {
+        state.recorders[cam.id].stop();
+        delete state.recorders[cam.id];
+        btn.textContent = 'تسجيل WebM';
+        return;
+      }
+      if (!el.captureStream || typeof MediaRecorder === 'undefined') {
+        toast('المتصفح لا يدعم تسجيل WebM هنا', 'warn'); return;
+      }
+      try {
+        const stream = el.captureStream(state.prefs.eco ? 8 : 20);
+        const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'raqeeb-' + cam.id + '.webm'; a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          addEvent(cam.name, 'recording', 'تم حفظ مقطع WebM (' + Math.round(blob.size / 1024) + ' KB)');
+          toast('تم تنزيل مقطع WebM', 'ok');
+        };
+        rec.start();
+        state.recorders[cam.id] = rec;
+        btn.textContent = 'إيقاف التسجيل';
+        toast('بدأ التسجيل WebM...', 'info');
+      } catch {
+        toast('تعذّر بدء التسجيل', 'err');
+      }
+    }
+
+    function renderCameras() {
+      clearSimTimers();
+      const grid = document.getElementById('cameraGrid');
+      grid.innerHTML = '';
+      const perms = ROLES[state.prefs.role] || ROLES.owner;
+      if (!perms.view) {
+        grid.innerHTML = '<div class="sap-card" style="padding:24px; grid-column:1/-1; text-align:center;">الدور الحالي (مرسل) مخصص لتبويب وضع الإرسال فقط.</div>';
+        return;
+      }
+      const list = state.prefs.property === 'all' ? state.cameras : state.cameras.filter((c) => c.property === state.prefs.property);
+      if (list.length === 0) {
+        grid.innerHTML = '<div class="sap-card" style="padding:24px; grid-column:1/-1; text-align:center;">لا توجد كاميرات لهذا العقار.</div>';
+        return;
+      }
+
+      list.forEach((cam) => {
+        const meta = KINDS[cam.kind] || KINDS.simulated;
+        const card = document.createElement('article');
+        card.className = 'sap-card cam-card';
+        const view = document.createElement('div'); view.className = 'cam-view';
+        const mediaEl = document.createElement('canvas'); mediaEl.width = 640; mediaEl.height = 360;
+        const isNight = state.nightState[cam.id] ?? !!cam.night;
+        if (isNight) mediaEl.classList.add('night');
+        view.appendChild(mediaEl);
+
+        let tick = Math.floor(Math.random() * 50);
+        drawSimulatedFrame(mediaEl, cam, tick);
+        const timer = setInterval(() => { tick++; drawSimulatedFrame(mediaEl, cam, tick); }, state.prefs.eco ? 1000 : 250);
+        state.simTimers.push(timer);
+
+        const top = document.createElement('div'); top.className = 'cam-overlay-top';
+        top.innerHTML = '<span class="badge" style="background:' + meta.bg + ';color:' + meta.color + '"><span class="dot" style="background:' + meta.dot + '"></span>' + meta.code + '</span><span>' + (isNight ? 'IR' : 'LIVE') + '</span>';
+        const bot = document.createElement('div'); bot.className = 'cam-overlay-bot';
+        bot.innerHTML = '<div><strong>' + cam.name + '</strong><div class="muted" style="color:#CBD5E1;font-size:10px;">' + (cam.maskedRtsp ? cam.maskedRtsp : cam.room || meta.label) + '</div></div>';
+        view.appendChild(top); view.appendChild(bot);
+
+        const actions = document.createElement('div'); actions.className = 'cam-actions';
+        const left = document.createElement('div'); left.className = 'row'; left.style.gap = '6px';
+
+        const snapBtn = document.createElement('button'); snapBtn.type = 'button'; snapBtn.className = 'sap-btn'; snapBtn.textContent = 'لقطة PNG'; snapBtn.disabled = !perms.snap;
+        snapBtn.onclick = () => captureFromEl(mediaEl, cam);
+
+        const recBtn = document.createElement('button'); recBtn.type = 'button'; recBtn.className = 'sap-btn'; recBtn.textContent = 'تسجيل WebM'; recBtn.disabled = !perms.snap;
+        recBtn.onclick = () => toggleRecord(mediaEl, cam, recBtn);
+
+        const irBtn = document.createElement('button'); irBtn.type = 'button'; irBtn.className = 'sap-btn'; irBtn.textContent = 'ليلي';
+        irBtn.onclick = () => { state.nightState[cam.id] = !isNight; renderCameras(); };
+
+        const alertBtn = document.createElement('button'); alertBtn.type = 'button'; alertBtn.className = 'sap-btn'; alertBtn.textContent = 'حركة'; alertBtn.disabled = !perms.snap;
+        alertBtn.onclick = () => { addEvent(cam.name, 'motion', 'تنبيه حركة تجريبي'); toast('تم تسجيل حدث حركة', 'warn'); };
+
+        left.append(snapBtn, recBtn, irBtn, alertBtn);
+
+        const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'sap-btn'; delBtn.textContent = 'حذف'; delBtn.disabled = !perms.add;
+        delBtn.onclick = () => {
+          state.cameras = state.cameras.filter((c) => c.id !== cam.id);
+          safeWrite(KEYS.cameras, state.cameras);
+          renderCameras(); applyPrefs(); toast('تم حذف الكاميرا', 'info');
+        };
+
+        actions.append(left, delBtn);
+        card.append(view, actions);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderEvents() {
+      const tbody = document.getElementById('eventsBody');
+      tbody.innerHTML = '';
+      if (!state.events.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;" class="muted">لا توجد أحداث مسجلة.</td></tr>';
+        return;
+      }
+      state.events.slice(0, 100).forEach((ev) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono">' + new Date(ev.ts).toLocaleString('en-GB') + '</td>' +
+          '<td><strong>' + ev.camera + '</strong></td>' +
+          '<td class="mono">' + ev.type + '</td>' +
+          '<td>' + ev.detail + '</td>' +
+          '<td style="color:' + (ev.synced ? 'var(--sapPositiveColor)' : 'var(--sapCriticalColor)') + '">' + (ev.synced ? 'متزامن' : 'محلي (طابور)') + '</td>';
+        tbody.appendChild(tr);
+      });
+      document.getElementById('eventsMeta').textContent = 'إجمالي الأحداث: ' + state.events.length + ' • بانتظار المزامنة: ' + state.events.filter((e) => !e.synced).length;
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Shell controls
+    document.getElementById('themeBtn').onclick = () => { state.prefs.theme = state.prefs.theme === 'dark' ? 'light' : 'dark'; applyPrefs(); };
+    document.getElementById('dirBtn').onclick = () => { state.prefs.dir = state.prefs.dir === 'rtl' ? 'ltr' : 'rtl'; applyPrefs(); };
+    document.getElementById('roleSelect').onchange = (e) => { state.prefs.role = e.target.value; applyPrefs(); renderCameras(); };
+    document.getElementById('propertySelect').onchange = (e) => { state.prefs.property = e.target.value; applyPrefs(); renderCameras(); };
+    document.getElementById('ecoBtn').onclick = () => { state.prefs.eco = !state.prefs.eco; applyPrefs(); renderCameras(); };
+
+    // Wake Lock
+    document.getElementById('wakeLockBtn').onclick = async () => {
+      if (state.wakeLock) {
+        try { await state.wakeLock.release(); } catch {}
+        state.wakeLock = null;
+        document.getElementById('wakeLockBtn').textContent = 'إبقاء الشاشة نشطة';
+        toast('تم إلغاء Wake Lock', 'info');
+        return;
+      }
+      if (!('wakeLock' in navigator)) { toast('Wake Lock غير مدعوم في هذا المتصفح', 'warn'); return; }
+      try {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+        document.getElementById('wakeLockBtn').textContent = 'Wake Lock: نشط';
+        toast('تم تفعيل Wake Lock', 'ok');
+      } catch { toast('تعذّر تفعيل Wake Lock', 'warn'); }
+    };
+
+    // Add Camera Modal
+    const modal = document.getElementById('addModal');
+    const toggleKindFields = () => {
+      const k = document.getElementById('camKind').value;
+      document.getElementById('grpRoom').style.display = k === 'phone_p2p' ? 'flex' : 'none';
+      document.getElementById('grpRtsp').style.display = k === 'ip_camera' ? 'flex' : 'none';
+      document.getElementById('grpWhep').style.display = (k === 'phone_whip' || k === 'ip_camera') ? 'flex' : 'none';
+      document.getElementById('grpHls').style.display = (k === 'phone_whip' || k === 'ip_camera' || k === 'hls') ? 'flex' : 'none';
+    };
+    document.getElementById('camKind').onchange = toggleKindFields;
+    document.getElementById('openAddBtn').onclick = () => { toggleKindFields(); modal.classList.add('open'); };
+    document.getElementById('closeAddBtn').onclick = () => modal.classList.remove('open');
+    document.getElementById('cancelAddBtn').onclick = () => modal.classList.remove('open');
+    document.getElementById('addCamForm').onsubmit = (e) => {
+      e.preventDefault();
+      const kind = document.getElementById('camKind').value;
+      const name = document.getElementById('camName').value.trim();
+      if (!name) return;
+      const cam = {
+        id: 'int-' + Date.now(),
+        name,
+        kind,
+        property: document.getElementById('camProp').value,
+        room: kind === 'phone_p2p' ? document.getElementById('camRoom').value.trim() : undefined,
+        maskedRtsp: kind === 'ip_camera' ? maskRtsp(document.getElementById('camRtsp').value) : undefined,
+        whepUrl: (kind === 'phone_whip' || kind === 'ip_camera') ? document.getElementById('camWhep').value.trim() : undefined,
+        hlsUrl: (kind === 'phone_whip' || kind === 'ip_camera' || kind === 'hls') ? document.getElementById('camHls').value.trim() : undefined,
+        night: kind === 'ip_camera',
+      };
+      state.cameras.push(cam);
+      safeWrite(KEYS.cameras, state.cameras);
+      document.getElementById('addCamForm').reset();
+      modal.classList.remove('open');
+      applyPrefs(); renderCameras();
+      addEvent(cam.name, 'connection', 'تمت إضافة كاميرا (' + kind + ')');
+      toast('تمت إضافة الكاميرا بنجاح', 'ok');
+    };
+
+    // Sender Mode (Local / PeerJS / WHIP)
+    const setSendStatus = (t) => { document.getElementById('senderStatus').textContent = 'الحالة: ' + t; };
+    async function ensureSenderStream() {
+      if (state.senderStream) return state.senderStream;
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      state.senderStream = s;
+      document.getElementById('senderVideo').srcObject = s;
+      document.getElementById('stopSendBtn').disabled = false;
+      return s;
+    }
+    document.getElementById('startLocalSendBtn').onclick = async () => {
+      try { await ensureSenderStream(); setSendStatus('كاميرا الجهاز نشطة محلياً'); toast('تم تشغيل كاميرا الجهاز', 'ok'); }
+      catch { toast('تعذّر الوصول للكاميرا', 'err'); }
+    };
+    document.getElementById('startP2PSendBtn').onclick = async () => {
+      try {
+        await ensureSenderStream();
+        await loadScriptOnce('https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js');
+        const room = document.getElementById('senderRoom').value.trim() || 'raqeeb-room-1';
+        const peer = new window.Peer('cam-' + room + '-' + Math.random().toString(36).slice(2, 6));
+        state.senderPeer = peer;
+        peer.on('open', (id) => { setSendStatus('PeerJS متصل — ID: ' + id); toast('بدأ بث PeerJS', 'ok'); });
+        peer.on('error', (err) => setSendStatus('خطأ PeerJS: ' + err.message));
+      } catch (e) { setSendStatus('يتطلب PeerJS اتصالاً بالإنترنت لتحميل المكتبة'); toast('تعذّر تحميل PeerJS', 'warn'); }
+    };
+    document.getElementById('startWhipSendBtn').onclick = async () => {
+      try {
+        const stream = await ensureSenderStream();
+        const url = document.getElementById('senderWhipUrl').value.trim();
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: offer.sdp });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+        state.senderPc = pc;
+        setSendStatus('بث WHIP نشط على ' + url);
+        toast('بدأ بث WHIP بنجاح', 'ok');
+      } catch (e) { setSendStatus('تعذّر الاتصال بخادم WHIP: ' + e.message); toast('تأكد من تشغيل MediaMTX', 'warn'); }
+    };
+    document.getElementById('stopSendBtn').onclick = () => {
+      if (state.senderStream) { state.senderStream.getTracks().forEach((t) => t.stop()); state.senderStream = null; }
+      if (state.senderPeer) { state.senderPeer.destroy(); state.senderPeer = null; }
+      if (state.senderPc) { state.senderPc.close(); state.senderPc = null; }
+      document.getElementById('senderVideo').srcObject = null;
+      document.getElementById('stopSendBtn').disabled = true;
+      setSendStatus('متوقف');
+    };
+
+    // MediaMTX Health Check
+    document.getElementById('mtxCheckBtn').onclick = async () => {
+      const base = document.getElementById('mtxApiInput').value.trim().replace(/\/$/, '');
+      state.prefs.mtx = base; safeWrite(KEYS.prefs, state.prefs);
+      const out = document.getElementById('mtxOutput');
+      out.textContent = 'جاري الفحص...';
+      try {
+        const res = await fetch(base + '/v3/paths/list');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        out.textContent = JSON.stringify(json, null, 2);
+        toast('تم الاتصال بـ MediaMTX', 'ok');
+      } catch (e) {
+        out.textContent = 'تعذّر الوصول إلى ' + base + '\nالسبب: ' + e.message;
+        toast('MediaMTX غير متاح حالياً', 'warn');
+      }
+    };
+
+    // Export CSV / JSON
+    function downloadText(name, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    }
+    document.getElementById('exportJsonBtn').onclick = () => {
+      downloadText('raqeeb-events.json', JSON.stringify(state.events, null, 2), 'application/json');
+      toast('تم تصدير JSON', 'ok');
+    };
+    document.getElementById('exportCsvBtn').onclick = () => {
+      const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const rows = [['id', 'timestamp', 'camera', 'type', 'detail', 'synced'].join(',')];
+      state.events.forEach((e) => rows.push([e.id, e.ts, e.camera, e.type, e.detail, e.synced].map(esc).join(',')));
+      downloadText('raqeeb-events.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+      toast('تم تصدير CSV', 'ok');
+    };
+    document.getElementById('clearEventsBtn').onclick = () => {
+      state.events = []; safeWrite(KEYS.events, state.events); renderEvents(); toast('تم مسح السجل', 'info');
+    };
+
+    // Optional Supabase REST Sync (جدول events_log — Migration 003)
+    document.getElementById('sbUrl').value = state.sb.url || '';
+    document.getElementById('sbKey').value = state.sb.key || '';
+    document.getElementById('sbGroup').value = state.sb.tenantSlug || state.sb.groupId || 'default';
+    const updateSbStatus = () => {
+      document.getElementById('sbStatus').textContent = state.sb.url && state.sb.key ? 'جاهز للمزامنة عبر REST (events_log): ' + state.sb.url : 'الوضع الحالي: محلي بالكامل (localStorage)';
+    };
+    document.getElementById('saveSbBtn').onclick = () => {
+      state.sb = {
+        url: document.getElementById('sbUrl').value.trim().replace(/\/$/, ''),
+        key: document.getElementById('sbKey').value.trim(),
+        tenantSlug: document.getElementById('sbGroup').value.trim() || 'default',
+      };
+      safeWrite(KEYS.sb, state.sb); updateSbStatus(); toast('تم حفظ إعدادات Supabase (events_log)', 'ok');
+    };
+    document.getElementById('clearSbBtn').onclick = () => {
+      state.sb = { url: '', key: '', tenantSlug: 'default' }; safeWrite(KEYS.sb, state.sb);
+      document.getElementById('sbUrl').value = ''; document.getElementById('sbKey').value = ''; document.getElementById('sbGroup').value = 'default';
+      updateSbStatus(); toast('تم مسح الإعدادات', 'info');
+    };
+    document.getElementById('syncSbBtn').onclick = async () => {
+      if (!state.sb.url || !state.sb.key) { toast('أكمل Supabase URL و Anon Key أولاً', 'warn'); return; }
+      const pending = state.events.filter((e) => !e.synced);
+      if (!pending.length) { toast('لا توجد أحداث معلّقة', 'info'); return; }
+      const tenant = state.sb.tenantSlug || state.sb.groupId || state.prefs.property || 'default';
+      let ok = 0;
+      for (const ev of pending) {
+        try {
+          const res = await fetch(state.sb.url + '/rest/v1/events_log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: state.sb.key, Authorization: 'Bearer ' + state.sb.key, Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              tenant_slug: tenant === 'all' ? 'default' : tenant,
+              camera_name: ev.camera,
+              event_type: ev.type,
+              details: ev.detail,
+              size_label: ev.sizeLabel || null,
+              created_at: ev.ts,
+            }),
+          });
+          if (res.ok) { ev.synced = true; ok++; }
+        } catch {}
+      }
+      safeWrite(KEYS.events, state.events); renderEvents(); updateOfflineBar();
+      toast('تمت مزامنة ' + ok + ' حدث إلى events_log', ok ? 'ok' : 'warn');
+    };
+
+    window.addEventListener('online', updateOfflineBar);
+    window.addEventListener('offline', updateOfflineBar);
+
+    applyPrefs();
+    renderCameras();
+    renderEvents();
+    updateSbStatus();
+    updateOfflineBar();
+  })();
+  </script>
+</body>
+</html>
