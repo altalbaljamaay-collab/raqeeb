@@ -1,8 +1,76 @@
+# ===== Dependencies =====
 node_modules/
-build/
+.pnp
+.pnp.js
+
+# ===== Build Outputs =====
 dist/
-coverage/
-.DS_Store
-*.log
-.env*
+dev-dist/
+dist-ssr/
+build/
+*.local
+
+# ===== Environment Variables (CRITICAL) =====
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
 !.env.example
+
+# ===== Supabase =====
+supabase/.branches/
+supabase/.temp/
+supabase/functions/.env
+supabase/functions/.env.local
+
+# ===== Logs =====
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+*.log.*
+
+# ===== Editor / IDE =====
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===== Certificates & Secrets =====
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+certs/
+secrets/
+*.secret
+
+# ===== Cache =====
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+
+# ===== Testing =====
+coverage/
+.nyc_output/
+
+# ===== Vite =====
+.vite/
+
+# ===== MediaMTX =====
+mediamtx.yml
+docker-compose.override.yml
