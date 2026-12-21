@@ -88,7 +88,7 @@ export function CameraFeedTile({
       };
     }
     return undefined;
-  }, [camera, cameraKind, usingWebcam]);
+  }, [camera.id, camera.streamConfig?.hlsUrl, cameraKind, usingWebcam]);
 
   const toggleWebcam = async () => {
     setWebcamError(null);

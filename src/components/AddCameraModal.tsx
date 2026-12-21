@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Camera, Lock, X } from 'lucide-react';
 import { CAMERA_KIND_LIST, maskRtspUrl } from '../config/cameraKinds';
 import { useAppStore } from '../store/appStore';
@@ -26,7 +26,12 @@ export function AddCameraModal({
   onClose,
   onSaveCamera,
 }: Props) {
-  const properties = useAppStore((s) => s.properties.filter((p) => p.id !== 'all'));
+  // اختيار المرجع المستقر من Zustand ثم التصفية بـ useMemo لمنع حلقة التحديث اللانهائية (#185)
+  const allProperties = useAppStore((s) => s.properties);
+  const properties = useMemo(
+    () => allProperties.filter((p) => p.id !== 'all'),
+    [allProperties]
+  );
   const [kind, setKind] = useState<CameraKind>('phone_p2p');
   const [nameAr, setNameAr] = useState('');
   const [locationAr, setLocationAr] = useState('');
