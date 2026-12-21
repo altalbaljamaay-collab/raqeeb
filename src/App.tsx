@@ -68,49 +68,69 @@ const STORAGE_KEYS = {
   ipSources: 'raqeeb_ip_sources',
 };
 
-function readJson<T>(key: string, fallback: T): T {
+function readStorage(key: string): string | null {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+  } catch {
+    // تجاهل أخطاء التخزين عند الحجب أو الامتلاء
+  }
+}
+
+function readJsonArray<T>(key: string, fallback: T[]): T[] {
+  try {
+    const raw = readStorage(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
   } catch {
     return fallback;
   }
 }
 
+console.log('🚀 App.tsx: module loaded');
+
 export default function App() {
   const isOnline = useOnlineStatus();
 
   const [locale, setLocale] = useState<Locale>(() =>
-    localStorage.getItem(STORAGE_KEYS.locale) === 'en' ? 'en' : 'ar'
+    readStorage(STORAGE_KEYS.locale) === 'en' ? 'en' : 'ar'
   );
   const [theme, setTheme] = useState<ThemeMode>(() =>
-    localStorage.getItem(STORAGE_KEYS.theme) === 'light' ? 'light' : 'dark'
+    readStorage(STORAGE_KEYS.theme) === 'light' ? 'light' : 'dark'
   );
   const [streamMode, setStreamMode] = useState<StreamMode>(() =>
-    localStorage.getItem(STORAGE_KEYS.mode) === 'mediamtx' ? 'mediamtx' : 'p2p'
+    readStorage(STORAGE_KEYS.mode) === 'mediamtx' ? 'mediamtx' : 'p2p'
   );
   const [planId, setPlanId] = useState<PlanId>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.plan) as PlanId | null;
+    const saved = readStorage(STORAGE_KEYS.plan) as PlanId | null;
     return saved && SUBSCRIPTION_PLANS.some((p) => p.id === saved) ? saved : 'family';
   });
   const [cameras, setCameras] = useState<CameraItem[]>(() =>
-    readJson(STORAGE_KEYS.cameras, INITIAL_CAMERAS)
+    readJsonArray(STORAGE_KEYS.cameras, INITIAL_CAMERAS)
   );
   const [events, setEvents] = useState<SecurityEvent[]>(() =>
-    readJson(STORAGE_KEYS.events, INITIAL_EVENTS)
+    readJsonArray(STORAGE_KEYS.events, INITIAL_EVENTS)
   );
   const [families, setFamilies] = useState<FamilyAccount[]>(() =>
-    readJson(STORAGE_KEYS.families, INITIAL_FAMILIES)
+    readJsonArray(STORAGE_KEYS.families, INITIAL_FAMILIES)
   );
   const [ipSources, setIpSources] = useState<IpCameraSourceItem[]>(() =>
-    readJson(STORAGE_KEYS.ipSources, INITIAL_IP_SOURCES)
+    readJsonArray(STORAGE_KEYS.ipSources, INITIAL_IP_SOURCES)
   );
   const [showAddCameraModal, setShowAddCameraModal] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => getPendingEventsCount());
 
   const currentRole = useAppStore((s) => s.currentRole);
   const currentProperty = useAppStore((s) => s.currentProperty);
-  const rolePerms = ROLE_PERMS[currentRole];
+  const rolePerms = ROLE_PERMS[currentRole] ?? ROLE_PERMS.owner;
 
   const [userEmail, setUserEmail] = useState<string | null>('admin@raqeeb.local');
   const [authSource, setAuthSource] = useState<'demo' | 'supabase'>('demo');
@@ -139,46 +159,50 @@ export default function App() {
     [planId]
   );
 
+  useEffect(() => {
+    console.log('✅ App.tsx: mounted');
+  }, []);
+
   // Sync HTML direction, lang, and Tailwind v4 .dark class
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
-    localStorage.setItem(STORAGE_KEYS.locale, locale);
+    writeStorage(STORAGE_KEYS.locale, locale);
   }, [locale]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEYS.theme, theme);
+    writeStorage(STORAGE_KEYS.theme, theme);
   }, [theme]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.mode, streamMode);
+    writeStorage(STORAGE_KEYS.mode, streamMode);
   }, [streamMode]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.plan, planId);
+    writeStorage(STORAGE_KEYS.plan, planId);
   }, [planId]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.events, JSON.stringify(events));
+    writeStorage(STORAGE_KEYS.events, JSON.stringify(events));
   }, [events]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.cameras, JSON.stringify(cameras));
+    writeStorage(STORAGE_KEYS.cameras, JSON.stringify(cameras));
   }, [cameras]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.families, JSON.stringify(families));
+    writeStorage(STORAGE_KEYS.families, JSON.stringify(families));
   }, [families]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ipSources, JSON.stringify(ipSources));
+    writeStorage(STORAGE_KEYS.ipSources, JSON.stringify(ipSources));
   }, [ipSources]);
 
   // Mark pending offline events synced once back online
   useEffect(() => {
-    if (isOnline && events.some((e) => !e.synced)) {
+    if (isOnline && Array.isArray(events) && events.some((e) => !e.synced)) {
       setEvents((prev) => prev.map((e) => (e.synced ? e : { ...e, synced: true })));
     }
   }, [isOnline, events]);
@@ -208,14 +232,15 @@ export default function App() {
     const client = supabase;
     let active = true;
     let channel: ReturnType<typeof subscribeToNewEvents> = null;
+    let unsubscribeAuth: (() => void) | undefined;
 
     const loadCloudSession = async () => {
-      const user = await getCurrentUser();
-      if (!active || !user) return;
-      setUserEmail(user.email ?? 'user@raqeeb.local');
-      setAuthSource('supabase');
-
       try {
+        const user = await getCurrentUser();
+        if (!active || !user) return;
+        setUserEmail(user.email ?? 'user@raqeeb.local');
+        setAuthSource('supabase');
+
         const { data: profile } = await client
           .from('profiles')
           .select('family_group_id')
@@ -262,31 +287,37 @@ export default function App() {
           });
         }
       } catch {
-        // Keep local UI responsive if migrations haven't been run yet
+        // الحفاظ على استقرار الواجهة في وضع المعاينة إذا تعذّر الاتصال بـ Supabase
       }
     };
 
-    loadCloudSession();
+    loadCloudSession().catch(() => {});
 
-    const { data: sub } = onAuthChange((event, user) => {
-      if (event === 'SIGNED_IN' && user) {
-        loadCloudSession();
-      } else if (event === 'SIGNED_OUT') {
-        setFamilyGroupId(null);
-        setAuthSource('demo');
-      }
-    });
+    try {
+      const { data: sub } = onAuthChange((event, user) => {
+        if (event === 'SIGNED_IN' && user) {
+          loadCloudSession().catch(() => {});
+        } else if (event === 'SIGNED_OUT') {
+          setFamilyGroupId(null);
+          setAuthSource('demo');
+        }
+      });
+      unsubscribeAuth = () => sub.subscription.unsubscribe();
+    } catch {
+      // تجاهل أخطاء الاشتراك في حالة عدم توفر الشبكة
+    }
 
     return () => {
       active = false;
-      sub.subscription.unsubscribe();
+      unsubscribeAuth?.();
       channel?.unsubscribe();
     };
   }, []);
 
   const filteredCameras = useMemo(() => {
-    if (currentProperty === 'all') return cameras;
-    return cameras.filter((c) => (c.tenantProperty ?? 'main-home') === currentProperty);
+    const safeList = Array.isArray(cameras) ? cameras : INITIAL_CAMERAS;
+    if (currentProperty === 'all') return safeList;
+    return safeList.filter((c) => (c.tenantProperty ?? 'main-home') === currentProperty);
   }, [cameras, currentProperty]);
 
   const handleAddCamera = () => {

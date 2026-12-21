@@ -38,9 +38,9 @@ export function CameraFeedTile({
   onSnapshotSaved,
 }: Props) {
   const currentRole = useAppStore((s) => s.currentRole);
-  const perms = ROLE_PERMS[currentRole];
+  const perms = ROLE_PERMS[currentRole] ?? ROLE_PERMS.owner;
   const cameraKind = camera.cameraKind ?? 'simulated';
-  const kindMeta = CAMERA_KINDS[cameraKind];
+  const kindMeta = CAMERA_KINDS[cameraKind] ?? CAMERA_KINDS.simulated;
   const [liveReceiverActive, setLiveReceiverActive] = useState(false);
 
   const [now, setNow] = useState(() => new Date());
@@ -74,10 +74,14 @@ export function CameraFeedTile({
         onStatus: (st) => {
           if (!stopped && st === 'connected') setLiveReceiverActive(true);
         },
-      }).then((handle) => {
-        if (stopped) handle.stop();
-        else stopFn = handle.stop;
-      });
+      })
+        .then((handle) => {
+          if (stopped) handle.stop();
+          else stopFn = handle.stop;
+        })
+        .catch(() => {
+          // تجاهل أخطاء البث المباشر داخل بيئات المعاينة المقيّدة
+        });
       return () => {
         stopped = true;
         stopFn?.();

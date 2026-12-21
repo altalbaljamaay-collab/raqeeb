@@ -21,7 +21,7 @@ export function IpCamerasManager({
   onOpenAddModal,
 }: Props) {
   const currentRole = useAppStore((s) => s.currentRole);
-  const perms = ROLE_PERMS[currentRole];
+  const perms = ROLE_PERMS[currentRole] ?? ROLE_PERMS.owner;
   const [probingId, setProbingId] = useState<string | null>(null);
 
   const triggerProbe = (id: string) => {
@@ -76,8 +76,8 @@ export function IpCamerasManager({
           <Lock className="w-3.5 h-3.5 shrink-0" />
           <span>
             {locale === 'ar'
-              ? `الدور الحالي (${ROLE_PERMS[currentRole].labelAr}) لا يملك صلاحية تعديل أو حذف كاميرات IP.`
-              : `Current role (${ROLE_PERMS[currentRole].labelEn}) cannot modify or delete IP cameras.`}
+              ? `الدور الحالي (${perms.labelAr}) لا يملك صلاحية تعديل أو حذف كاميرات IP.`
+              : `Current role (${perms.labelEn}) cannot modify or delete IP cameras.`}
           </span>
         </div>
       )}
