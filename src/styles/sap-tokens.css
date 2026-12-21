@@ -1,0 +1,175 @@
+/* SAP Fiori / SAP Horizon Theme — Semantic Tokens (منصة رقيب) */
+:root {
+  /* الخلفيات */
+  --sapBackgroundColor: #F5F6F7;
+  --sapBaseColor: #FFFFFF;
+  --sapTile_Background: #FFFFFF;
+  --sapGroup_ContentBackground: #FFFFFF;
+  --sapShell_Background: #354A5F;
+
+  /* العلامة التجارية واللون الرئيسي */
+  --sapBrandColor: #0A6ED1;
+  --sapActiveColor: #0854A0;
+  --sapHighlightColor: #0854A0;
+  --sapSelectedColor: #0A6ED1;
+
+  /* الحالات الدلالية */
+  --sapPositiveColor: #107E3E;
+  --sapCriticalColor: #E9730C;
+  --sapNegativeColor: #BB0000;
+  --sapInformativeColor: #0A6ED1;
+
+  /* هوية رقيب البصرية فوق SAP Tokens */
+  --raqeeb-navy-900: #0A192F;
+  --raqeeb-navy-800: #112240;
+  --raqeeb-accent-gold: #D4A017;
+
+  /* النصوص */
+  --sapTextColor: #32363A;
+  --sapContent_LabelColor: #6A6D70;
+  --sapContent_ContrastTextColor: #FFFFFF;
+  --sapContent_SubtleTextColor: #6A6D70;
+
+  /* الحدود والفواصل */
+  --sapList_BorderColor: #E5E5E5;
+  --sapList_TableBorderColor: #E5E5E5;
+  --sapGroup_TitleBorderColor: #D9D9D9;
+
+  /* المسافات (شبكة 4px) */
+  --sapSpace-100: 0.25rem;
+  --sapSpace-200: 0.5rem;
+  --sapSpace-300: 0.75rem;
+  --sapSpace-400: 1rem;
+  --sapSpace-500: 1.5rem;
+  --sapSpace-600: 2rem;
+
+  /* نصف القطر */
+  --sapRadius-S: 0.25rem;
+  --sapRadius-M: 0.375rem;
+  --sapRadius-L: 0.5rem;
+
+  /* الظلال */
+  --sapShadow-S: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --sapShadow-M: 0 2px 8px rgba(0, 0, 0, 0.10);
+  --sapShadow-L: 0 4px 16px rgba(0, 0, 0, 0.14);
+
+  /* الطباعة */
+  --sapFontFamily: 'Cairo', 'IBM Plex Sans Arabic', '72', 'Arial', sans-serif;
+  --sapFontSize-S: 0.75rem;
+  --sapFontSize-M: 0.875rem;
+  --sapFontSize-L: 1rem;
+  --sapFontSize-XL: 1.25rem;
+  --sapFontWeight-Regular: 400;
+  --sapFontWeight-Semibold: 600;
+  --sapFontWeight-Bold: 700;
+
+  /* حلقة التركيز للوصولية */
+  --sapContent_FocusColor: #0A6ED1;
+  --sapContent_FocusWidth: 2px;
+}
+
+/* الوضع الداكن — SAP Horizon Dark (متوافق مع [data-theme="dark"] و .dark) */
+[data-theme="dark"],
+.dark {
+  --sapBackgroundColor: #1C2228;
+  --sapBaseColor: #232A31;
+  --sapTile_Background: #232A31;
+  --sapGroup_ContentBackground: #232A31;
+  --sapShell_Background: #0A192F;
+
+  --sapBrandColor: #4DB1FF;
+  --sapActiveColor: #7BC2FF;
+  --sapHighlightColor: #7BC2FF;
+  --sapSelectedColor: #4DB1FF;
+
+  --sapPositiveColor: #36A41D;
+  --sapCriticalColor: #F58B00;
+  --sapNegativeColor: #FF5252;
+  --sapInformativeColor: #4DB1FF;
+
+  --sapTextColor: #F5F6F7;
+  --sapContent_LabelColor: #B6BCC3;
+  --sapContent_ContrastTextColor: #FFFFFF;
+  --sapContent_SubtleTextColor: #B6BCC3;
+
+  --sapList_BorderColor: #3A424C;
+  --sapList_TableBorderColor: #3A424C;
+  --sapGroup_TitleBorderColor: #4A5561;
+
+  --sapContent_FocusColor: #7BC2FF;
+}
+
+/* فئات مساعدة موحّدة لمكوّنات SAP Horizon */
+.sap-focus:focus-visible {
+  outline: var(--sapContent_FocusWidth) solid var(--sapContent_FocusColor);
+  outline-offset: 2px;
+}
+
+.sap-card {
+  background-color: var(--sapTile_Background);
+  border: 1px solid var(--sapList_BorderColor);
+  border-radius: var(--sapRadius-M);
+  box-shadow: var(--sapShadow-S);
+}
+
+.sap-dialog {
+  background-color: var(--sapBaseColor);
+  border: 1px solid var(--sapList_BorderColor);
+  border-radius: var(--sapRadius-L);
+  box-shadow: var(--sapShadow-L);
+}
+
+.sap-btn {
+  height: 2.25rem;
+  border-radius: var(--sapRadius-S);
+  font-size: var(--sapFontSize-M);
+  font-weight: var(--sapFontWeight-Semibold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sapSpace-200);
+  padding-inline: var(--sapSpace-400);
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  cursor: pointer;
+}
+
+.sap-btn:focus-visible {
+  outline: var(--sapContent_FocusWidth) solid var(--sapContent_FocusColor);
+  outline-offset: 2px;
+}
+
+.sap-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sap-input {
+  height: 2.25rem;
+  border-radius: var(--sapRadius-S);
+  border: 1px solid var(--sapList_BorderColor);
+  background-color: var(--sapBaseColor);
+  color: var(--sapTextColor);
+  font-size: var(--sapFontSize-M);
+  padding-inline: var(--sapSpace-300);
+}
+
+.sap-input:focus-visible {
+  outline: var(--sapContent_FocusWidth) solid var(--sapContent_FocusColor);
+  outline-offset: -1px;
+}
+
+.sap-input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sap-table-row:hover {
+  background-color: rgba(10, 110, 209, 0.08);
+}
+
+.sap-message-toast {
+  background-color: var(--sapShell_Background);
+  color: var(--sapContent_ContrastTextColor);
+  border-radius: var(--sapRadius-L);
+  box-shadow: var(--sapShadow-L);
+}

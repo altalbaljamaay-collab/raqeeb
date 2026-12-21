@@ -6,10 +6,55 @@ export type CurrencyCode = 'USD' | 'SAR' | 'EGP' | 'YER';
 export type BillingCycle = 'monthly' | 'yearly';
 export type PaymentProvider = 'paddle' | 'stripe';
 
+/** أنواع الكاميرات الموحّدة المدعومة في رقيب */
+export type CameraKind =
+  | 'simulated'
+  | 'local_device'
+  | 'phone_p2p'
+  | 'phone_whip'
+  | 'ip_camera'
+  | 'hls';
+
+/** الأدوار الخمسة للتحكم بالصلاحيات (RBAC) */
+export type UserRole = 'owner' | 'admin' | 'supervisor' | 'viewer' | 'sender';
+
+export type IpCameraVendor = 'dahua' | 'hikvision' | 'generic' | 'onvif';
+
+export interface StreamConfig {
+  room?: string;
+  whepUrl?: string;
+  whipUrl?: string;
+  hlsUrl?: string;
+  vendor?: IpCameraVendor;
+  mediamtxPath?: string;
+  maskedRtspUrl?: string;
+}
+
+export interface IpCameraSourceItem {
+  id: string;
+  cameraId: string;
+  nameAr: string;
+  nameEn: string;
+  vendor: IpCameraVendor;
+  maskedRtspUrl: string;
+  mediamtxPath: string;
+  hlsUrl?: string;
+  isActive: boolean;
+  lastProbe: string | null;
+  lastProbeStatus: 'online' | 'offline' | 'registered' | 'testing';
+}
+
+export interface TenantProperty {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+}
+
 export type NavSection =
   | 'dashboard'
   | 'events'
   | 'p2p'
+  | 'ip-cameras'
   | 'starter'
   | 'upgrade'
   | 'admin';
@@ -30,6 +75,10 @@ export interface CameraItem {
   latencyMsP2P: number;
   latencyMsMediaMTX: number;
   fps: number;
+  /** خصائص الكاميرا الموحّدة (اختيارية للتوافق الكامل مع البيانات السابقة) */
+  cameraKind?: CameraKind;
+  streamConfig?: StreamConfig;
+  tenantProperty?: string;
 }
 
 export interface SecurityEvent {

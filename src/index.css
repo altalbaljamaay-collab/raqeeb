@@ -1,9 +1,27 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-sap-brand: #0A6ED1;
+  --color-sap-active: #0854A0;
+  --color-sap-positive: #107E3E;
+  --color-sap-critical: #E9730C;
+  --color-sap-negative: #BB0000;
+  --color-sap-informative: #0A6ED1;
+  --color-sap-text: #32363A;
+  --color-sap-label: #6A6D70;
+  --color-sap-border: #E5E5E5;
+  --color-sap-shell: #354A5F;
+  --color-sap-bg: #F5F6F7;
+  --color-sap-tile: #FFFFFF;
+  --color-navy-900: #0A192F;
+  --color-navy-800: #112240;
+  --color-accent-gold: #D4A017;
+}
 
 @layer base {
   :root {
-    --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--sapFontFamily, 'Cairo', 'IBM Plex Sans Arabic', '72', 'Arial', sans-serif);
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   }
 

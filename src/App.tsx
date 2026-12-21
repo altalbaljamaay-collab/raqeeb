@@ -11,16 +11,16 @@ import {
   Moon,
   Plus,
   Radio,
+  Server,
   Sun,
-  WifiOff,
   X,
   Zap,
 } from 'lucide-react';
 import {
-  EXTRA_CAMERA_POOL,
   INITIAL_CAMERAS,
   INITIAL_EVENTS,
   INITIAL_FAMILIES,
+  INITIAL_IP_SOURCES,
   SUBSCRIPTION_PLANS,
 } from './data/seed';
 import { useOnlineStatus } from './hooks/usePWAInstall';
@@ -31,14 +31,24 @@ import { StarterKitView } from './components/StarterKitView';
 import { UpgradeView } from './components/UpgradeView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { LoginView } from './components/LoginView';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import { InstallPWA } from './components/InstallPWA';
+import { RoleSwitcher } from './components/RoleSwitcher';
+import { PropertySwitcher } from './components/PropertySwitcher';
+import { AddCameraModal } from './components/AddCameraModal';
+import { IpCamerasManager } from './components/IpCamerasManager';
+import { MediaMtxRemotePanel } from './components/MediaMtxRemotePanel';
+import { OfflineBanner } from './components/OfflineBanner';
+import { OfflineStatusPanel } from './components/OfflineStatusPanel';
+import { ROLE_PERMS } from './config/roles';
+import { useAppStore } from './store/appStore';
 import { isSupabaseReady, supabase } from './supabase/client';
 import { getCurrentUser, onAuthChange, signOut as supabaseSignOut } from './supabase/auth';
 import { addEvent as addSupabaseEvent, getEvents as getSupabaseEvents, subscribeToNewEvents } from './supabase/events';
-import { initOfflineSync } from './offline/sync';
+import { flushPendingEvents, getPendingEventsCount, initOfflineSync } from './offline/sync';
 import type {
   CameraItem,
   FamilyAccount,
+  IpCameraSourceItem,
   Locale,
   NavSection,
   PlanId,
@@ -55,6 +65,7 @@ const STORAGE_KEYS = {
   events: 'raqeeb_events',
   cameras: 'raqeeb_cameras',
   families: 'raqeeb_families',
+  ipSources: 'raqeeb_ip_sources',
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -91,6 +102,15 @@ export default function App() {
   const [families, setFamilies] = useState<FamilyAccount[]>(() =>
     readJson(STORAGE_KEYS.families, INITIAL_FAMILIES)
   );
+  const [ipSources, setIpSources] = useState<IpCameraSourceItem[]>(() =>
+    readJson(STORAGE_KEYS.ipSources, INITIAL_IP_SOURCES)
+  );
+  const [showAddCameraModal, setShowAddCameraModal] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => getPendingEventsCount());
+
+  const currentRole = useAppStore((s) => s.currentRole);
+  const currentProperty = useAppStore((s) => s.currentProperty);
+  const rolePerms = ROLE_PERMS[currentRole];
 
   const [userEmail, setUserEmail] = useState<string | null>('admin@raqeeb.local');
   const [authSource, setAuthSource] = useState<'demo' | 'supabase'>('demo');
@@ -98,7 +118,14 @@ export default function App() {
   const [section, setSection] = useState<NavSection>(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('section');
-      if (param === 'p2p' || param === 'starter' || param === 'upgrade' || param === 'admin' || param === 'events') {
+      if (
+        param === 'p2p' ||
+        param === 'ip-cameras' ||
+        param === 'starter' ||
+        param === 'upgrade' ||
+        param === 'admin' ||
+        param === 'events'
+      ) {
         return param;
       }
     }
@@ -121,6 +148,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(STORAGE_KEYS.theme, theme);
   }, [theme]);
 
@@ -144,6 +172,10 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.families, JSON.stringify(families));
   }, [families]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.ipSources, JSON.stringify(ipSources));
+  }, [ipSources]);
+
   // Mark pending offline events synced once back online
   useEffect(() => {
     if (isOnline && events.some((e) => !e.synced)) {
@@ -158,7 +190,9 @@ export default function App() {
 
   // Initialize offline sync queue for Supabase events
   useEffect(() => {
+    setPendingSyncCount(getPendingEventsCount());
     return initOfflineSync((count) => {
+      setPendingSyncCount(getPendingEventsCount());
       pushToast(
         locale === 'ar'
           ? `تمت مزامنة ${count} حدث مع Supabase`
@@ -250,7 +284,21 @@ export default function App() {
     };
   }, []);
 
+  const filteredCameras = useMemo(() => {
+    if (currentProperty === 'all') return cameras;
+    return cameras.filter((c) => (c.tenantProperty ?? 'main-home') === currentProperty);
+  }, [cameras, currentProperty]);
+
   const handleAddCamera = () => {
+    if (!rolePerms.canAddCamera) {
+      pushToast(
+        locale === 'ar'
+          ? `الدور الحالي (${rolePerms.labelAr}) لا يسمح بإضافة كاميرات جديدة.`
+          : `Current role (${rolePerms.labelEn}) cannot add cameras.`,
+        'warn'
+      );
+      return;
+    }
     if (cameras.length >= activePlan.maxCameras) {
       pushToast(
         locale === 'ar'
@@ -261,22 +309,46 @@ export default function App() {
       setSection('upgrade');
       return;
     }
-    if (cameras.some((c) => c.id === EXTRA_CAMERA_POOL.id)) {
-      pushToast(
-        locale === 'ar'
-          ? 'تمت إضافة جميع الكاميرات التجريبية المتاحة. استخدم قسم P2P لربط هاتف جديد فعلياً.'
-          : 'All demo cameras are active. Open P2P Studio to pair a real phone camera.',
-        'info'
-      );
-      setSection('p2p');
-      return;
+    setShowAddCameraModal(true);
+  };
+
+  const handleSaveUnifiedCamera = (camera: CameraItem, ipSource?: IpCameraSourceItem) => {
+    setCameras((prev) => [...prev, camera]);
+    if (ipSource) {
+      setIpSources((prev) => [ipSource, ...prev]);
     }
-    setCameras((prev) => [...prev, EXTRA_CAMERA_POOL]);
     pushToast(
       locale === 'ar'
-        ? 'تمت إضافة كاميرا "المرآب والممر الخارجي" (رؤية ليلية).'
-        : 'Added "Garage & Driveway" night-vision camera.',
+        ? `تمت إضافة كاميرا "${camera.nameAr}" بنجاح.`
+        : `Camera "${camera.nameEn}" added successfully.`,
       'ok'
+    );
+  };
+
+  const handleProbeIpSource = (id: string) => {
+    setIpSources((prev) =>
+      prev.map((src) => (src.id === id ? { ...src, lastProbeStatus: 'testing' } : src))
+    );
+    window.setTimeout(() => {
+      setIpSources((prev) =>
+        prev.map((src) =>
+          src.id === id
+            ? { ...src, lastProbeStatus: 'online', lastProbe: new Date().toISOString() }
+            : src
+        )
+      );
+      pushToast(
+        locale === 'ar' ? 'اكتمل فحص مسار كاميرا IP بنجاح.' : 'IP camera probe completed.',
+        'ok'
+      );
+    }, 850);
+  };
+
+  const handleDeleteIpSource = (id: string) => {
+    setIpSources((prev) => prev.filter((s) => s.id !== id));
+    pushToast(
+      locale === 'ar' ? 'تم حذف مصدر كاميرا IP.' : 'Removed IP camera source.',
+      'info'
     );
   };
 
@@ -362,6 +434,7 @@ export default function App() {
     { id: 'dashboard', labelAr: 'لوحة الكاميرات', labelEn: 'Cameras', icon: <Eye className="w-4 h-4" /> },
     { id: 'events', labelAr: 'سجل الأحداث', labelEn: 'Events', icon: <Activity className="w-4 h-4" /> },
     { id: 'p2p', labelAr: 'البث المباشر P2P', labelEn: 'P2P Studio', icon: <Zap className="w-4 h-4" /> },
+    { id: 'ip-cameras', labelAr: 'كاميرات IP وMediaMTX', labelEn: 'IP Cameras', icon: <Server className="w-4 h-4" /> },
     { id: 'starter', labelAr: 'حزمة البدء ZIP', labelEn: 'Starter ZIP', icon: <FolderArchive className="w-4 h-4" /> },
     { id: 'upgrade', labelAr: 'خطط الاشتراك', labelEn: 'Upgrade', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'admin', labelAr: 'لوحة المالك', labelEn: 'Admin', icon: <BarChart3 className="w-4 h-4" /> },
@@ -442,7 +515,7 @@ export default function App() {
       </div>
 
       <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <PWAInstallButton locale={locale} />
+        <InstallPWA locale={locale} />
         <div className="flex items-center justify-between gap-2 px-1 pt-1">
           <div className="min-w-0">
             <span className="block font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate">
@@ -554,12 +627,15 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <PropertySwitcher locale={locale} />
+                  <RoleSwitcher locale={locale} />
+
                   <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => setStreamMode('p2p')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 sap-focus ${
                         streamMode === 'p2p'
                           ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'
@@ -571,7 +647,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setStreamMode('mediamtx')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 sap-focus ${
                         streamMode === 'mediamtx'
                           ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'
@@ -585,7 +661,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleAddCamera}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+                    disabled={!rolePerms.canAddCamera}
+                    className="sap-btn text-white whitespace-nowrap"
+                    style={{ backgroundColor: 'var(--sapBrandColor)' }}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{locale === 'ar' ? 'إضافة كاميرا' : 'Add Camera'}</span>
@@ -594,18 +672,37 @@ export default function App() {
               </div>
 
               {/* Live Camera Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {cameras.map((cam) => (
-                  <CameraFeedTile
-                    key={cam.id}
-                    camera={cam}
-                    locale={locale}
-                    globalMode={streamMode}
-                    onTriggerMotion={handleTriggerMotion}
-                    onSnapshotSaved={handleSnapshotSaved}
-                  />
-                ))}
-              </div>
+              {filteredCameras.length === 0 ? (
+                <div className="sap-card p-10 text-center space-y-2">
+                  <p className="text-sm font-semibold" style={{ color: 'var(--sapTextColor)' }}>
+                    {locale === 'ar'
+                      ? 'لا توجد كاميرات في هذا العقار حالياً.'
+                      : 'No cameras assigned to this property yet.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddCamera}
+                    className="sap-btn border mx-auto mt-2"
+                    style={{ borderColor: 'var(--sapList_BorderColor)', color: 'var(--sapBrandColor)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{locale === 'ar' ? 'إضافة أول كاميرا' : 'Add First Camera'}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {filteredCameras.map((cam) => (
+                    <CameraFeedTile
+                      key={cam.id}
+                      camera={cam}
+                      locale={locale}
+                      globalMode={streamMode}
+                      onTriggerMotion={handleTriggerMotion}
+                      onSnapshotSaved={handleSnapshotSaved}
+                    />
+                  ))}
+                </div>
+              )}
 
               {/* Recent Events Preview Strip */}
               <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden">
@@ -653,6 +750,30 @@ export default function App() {
             />
           )}
 
+          {section === 'ip-cameras' && (
+            <div className="space-y-6">
+              <div className="border-b pb-5" style={{ borderColor: 'var(--sapList_BorderColor)' }}>
+                <h2 className="text-2xl font-bold" style={{ color: 'var(--sapTextColor)' }}>
+                  {locale === 'ar' ? 'إدارة كاميرات IP وMediaMTX' : 'IP Cameras & MediaMTX Console'}
+                </h2>
+                <p className="mt-1 text-sm" style={{ color: 'var(--sapContent_LabelColor)' }}>
+                  {locale === 'ar'
+                    ? 'ربط كاميرات Dahua وHikvision مع فحص حالة MediaMTX وخيارات حفظ الطاقة والعمل بدون إنترنت.'
+                    : 'Manage Dahua/Hikvision RTSP sources, MediaMTX health, Wake Lock, and battery eco mode.'}
+                </p>
+              </div>
+              <OfflineStatusPanel locale={locale} pendingCount={pendingSyncCount} />
+              <MediaMtxRemotePanel locale={locale} />
+              <IpCamerasManager
+                locale={locale}
+                sources={ipSources}
+                onProbe={handleProbeIpSource}
+                onDelete={handleDeleteIpSource}
+                onOpenAddModal={() => setShowAddCameraModal(true)}
+              />
+            </div>
+          )}
+
           {section === 'starter' && <StarterKitView locale={locale} />}
 
           {section === 'upgrade' && (
@@ -674,28 +795,52 @@ export default function App() {
         </main>
       </div>
 
-      {/* Offline Indicator */}
-      {!isOnline && (
-        <div className="fixed bottom-4 start-4 z-50 flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg">
-          <WifiOff className="w-3.5 h-3.5" />
-          <span>
-            {locale === 'ar'
-              ? 'وضع غير متصل — تُحفظ الأحداث محلياً للمزامنة لاحقاً'
-              : 'Offline mode — events cached locally'}
-          </span>
-        </div>
-      )}
+      {/* حوار إضافة كاميرا موحّدة (هواتف + Dahua/Hikvision IP) */}
+      <AddCameraModal
+        locale={locale}
+        isOpen={showAddCameraModal}
+        familyGroupId={familyGroupId}
+        onClose={() => setShowAddCameraModal(false)}
+        onSaveCamera={handleSaveUnifiedCamera}
+      />
 
-      {/* Toast Notification */}
+      {/* شريط حالة عدم الاتصال وفق معيار SAP Horizon */}
+      <OfflineBanner
+        locale={locale}
+        isOnline={isOnline}
+        pendingCount={pendingSyncCount}
+        onSyncNow={() => {
+          flushPendingEvents()
+            .then((count) => {
+              setPendingSyncCount(getPendingEventsCount());
+              if (count > 0) {
+                pushToast(
+                  locale === 'ar'
+                    ? `تمت مزامنة ${count} حدث بنجاح.`
+                    : `Synced ${count} queued events.`,
+                  'ok'
+                );
+              }
+            })
+            .catch(() => {});
+        }}
+      />
+
+      {/* إشعار SAP MessageToast */}
       {toast && (
         <div
-          className={`fixed bottom-4 end-4 z-50 max-w-sm rounded-lg px-4 py-2.5 text-xs font-medium text-white shadow-lg border ${
-            toast.tone === 'warn'
-              ? 'bg-amber-600 border-amber-500'
-              : toast.tone === 'ok'
-                ? 'bg-emerald-600 border-emerald-500'
-                : 'bg-slate-800 border-slate-700'
-          }`}
+          className="sap-message-toast fixed bottom-4 end-4 z-50 max-w-sm border px-4 py-2.5 text-xs font-semibold text-white"
+          role="status"
+          aria-live="polite"
+          style={{
+            backgroundColor:
+              toast.tone === 'warn'
+                ? 'var(--sapCriticalColor)'
+                : toast.tone === 'ok'
+                  ? 'var(--sapPositiveColor)'
+                  : 'var(--sapBrandColor)',
+            borderColor: 'rgba(255,255,255,0.18)',
+          }}
         >
           {toast.text}
         </div>

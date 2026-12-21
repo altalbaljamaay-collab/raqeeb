@@ -11,6 +11,10 @@ import {
   Activity,
   X,
 } from 'lucide-react';
+import { CAMERA_KINDS } from '../config/cameraKinds';
+import { ROLE_PERMS } from '../config/roles';
+import { useAppStore } from '../store/appStore';
+import { startReceiver } from '../streaming/receiver';
 import type { CameraItem, Locale, StreamMode } from '../types';
 
 interface Props {
@@ -33,6 +37,12 @@ export function CameraFeedTile({
   onTriggerMotion,
   onSnapshotSaved,
 }: Props) {
+  const currentRole = useAppStore((s) => s.currentRole);
+  const perms = ROLE_PERMS[currentRole];
+  const cameraKind = camera.cameraKind ?? 'simulated';
+  const kindMeta = CAMERA_KINDS[cameraKind];
+  const [liveReceiverActive, setLiveReceiverActive] = useState(false);
+
   const [now, setNow] = useState(() => new Date());
   const [nightFilter, setNightFilter] = useState(camera.nightVision);
   const [muted, setMuted] = useState(true);
@@ -53,6 +63,28 @@ export function CameraFeedTile({
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  // ربط محرك الاستقبال الموحّد للأنواع الحقيقية فقط عند توفر رابط بث فعلي
+  useEffect(() => {
+    if (usingWebcam || !videoRef.current) return;
+    if (cameraKind === 'hls' && camera.streamConfig?.hlsUrl) {
+      let stopped = false;
+      let stopFn: (() => void) | null = null;
+      startReceiver(videoRef.current, camera, {
+        onStatus: (st) => {
+          if (!stopped && st === 'connected') setLiveReceiverActive(true);
+        },
+      }).then((handle) => {
+        if (stopped) handle.stop();
+        else stopFn = handle.stop;
+      });
+      return () => {
+        stopped = true;
+        stopFn?.();
+      };
+    }
+    return undefined;
+  }, [camera, cameraKind, usingWebcam]);
 
   const toggleWebcam = async () => {
     setWebcamError(null);
@@ -173,12 +205,16 @@ export function CameraFeedTile({
         dir="ltr"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-red-500 raqeeb-rec-blink" />
-          <span className="font-medium tracking-wide whitespace-nowrap">
-            {usingWebcam ? 'CAM LIVE' : 'LIVE'}
+          <span
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+            style={{ backgroundColor: kindMeta.badgeBg, color: kindMeta.badgeText }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: kindMeta.dotColor }} />
+            {kindMeta.shortCode}
           </span>
-          <span className="text-slate-300/80">·</span>
-          <span className="text-slate-200 truncate">{globalMode === 'p2p' ? 'WebRTC P2P' : 'MediaMTX'}</span>
+          <span className="font-medium tracking-wide whitespace-nowrap">
+            {usingWebcam || liveReceiverActive ? 'LIVE' : 'FEED'}
+          </span>
         </div>
         <span className="tabular-nums text-slate-100/95 whitespace-nowrap">
           {formatLiveClock(now)}
@@ -216,8 +252,9 @@ export function CameraFeedTile({
             <button
               type="button"
               onClick={toggleWebcam}
+              disabled={!perms.canBroadcast && !usingWebcam}
               title={locale === 'ar' ? 'تشغيل كاميرا هذا الجهاز' : 'Use device webcam'}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sap-focus ${
                 usingWebcam
                   ? 'bg-sky-600 text-white'
                   : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -229,7 +266,7 @@ export function CameraFeedTile({
               type="button"
               onClick={() => setMuted((m) => !m)}
               title={locale === 'ar' ? 'الصوت' : 'Audio'}
-              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer sap-focus"
             >
               {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
@@ -237,7 +274,7 @@ export function CameraFeedTile({
               type="button"
               onClick={() => setNightFilter((n) => !n)}
               title={locale === 'ar' ? 'فلتر الرؤية الليلية' : 'Night vision filter'}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              className={`p-1.5 rounded-md transition-colors cursor-pointer sap-focus ${
                 nightFilter
                   ? 'bg-slate-800 text-sky-400'
                   : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -248,16 +285,19 @@ export function CameraFeedTile({
             <button
               type="button"
               onClick={captureSnapshot}
+              disabled={!perms.canTakeSnapshot}
               title={locale === 'ar' ? 'التقاط صورة PNG' : 'Capture PNG snapshot'}
-              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sap-focus"
             >
               <Camera className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => onTriggerMotion(camera)}
+              disabled={!perms.canTriggerMotion}
               title={locale === 'ar' ? 'اختبار تنبيه حركة' : 'Simulate motion event'}
-              className="p-1.5 rounded-md text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+              className="p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed sap-focus"
+              style={{ color: 'var(--sapCriticalColor)' }}
             >
               <Activity className="w-3.5 h-3.5" />
             </button>

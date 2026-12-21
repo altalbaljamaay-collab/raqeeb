@@ -2,6 +2,7 @@ import type {
   CameraItem,
   CurrencyCode,
   FamilyAccount,
+  IpCameraSourceItem,
   PlanDefinition,
   SecurityEvent,
 } from '../types';
@@ -41,6 +42,9 @@ export const INITIAL_CAMERAS: CameraItem[] = [
     latencyMsP2P: 245,
     latencyMsMediaMTX: 890,
     fps: 24,
+    cameraKind: 'phone_p2p',
+    tenantProperty: 'main-home',
+    streamConfig: { room: 'raqeeb-front-01' },
   },
   {
     id: 'cam-living-02',
@@ -58,6 +62,8 @@ export const INITIAL_CAMERAS: CameraItem[] = [
     latencyMsP2P: 290,
     latencyMsMediaMTX: 960,
     fps: 20,
+    cameraKind: 'simulated',
+    tenantProperty: 'main-home',
   },
   {
     id: 'cam-garden-03',
@@ -75,6 +81,12 @@ export const INITIAL_CAMERAS: CameraItem[] = [
     latencyMsP2P: 340,
     latencyMsMediaMTX: 1120,
     fps: 24,
+    cameraKind: 'phone_whip',
+    tenantProperty: 'parents-villa',
+    streamConfig: {
+      whepUrl: 'http://localhost:8889/garden/whep',
+      hlsUrl: 'http://localhost:8888/garden/index.m3u8',
+    },
   },
 ];
 
@@ -84,17 +96,54 @@ export const EXTRA_CAMERA_POOL: CameraItem = {
   nameEn: 'Garage & Driveway',
   locationAr: 'موقف السيارة — رؤية ليلية',
   locationEn: 'Parking — Night IR',
-  device: 'Huawei P30 Lite',
+  device: 'Dahua IPC-HDW2431T',
   resolution: '1080p',
   mode: 'mediamtx',
   status: 'online',
   imageUrl: '/src/assets/images/cam_garage_driveway_1797797954825.jpg',
-  batteryPct: 78,
+  batteryPct: 100,
   nightVision: true,
   latencyMsP2P: 380,
   latencyMsMediaMTX: 1040,
   fps: 18,
+  cameraKind: 'ip_camera',
+  tenantProperty: 'office-store',
+  streamConfig: {
+    vendor: 'dahua',
+    mediamtxPath: 'dahua_garage',
+    maskedRtspUrl: 'rtsp://***:***@192.168.1.50:554/cam/realmonitor?channel=1&subtype=1',
+    hlsUrl: 'http://localhost:8888/dahua_garage/index.m3u8',
+  },
 };
+
+export const INITIAL_IP_SOURCES: IpCameraSourceItem[] = [
+  {
+    id: 'ipsrc-demo-01',
+    cameraId: 'cam-garage-04',
+    nameAr: 'كاميرا Dahua — المدخل الخارجي',
+    nameEn: 'Dahua Exterior Gate Cam',
+    vendor: 'dahua',
+    maskedRtspUrl: 'rtsp://***:***@192.168.1.50:554/cam/realmonitor?channel=1&subtype=1',
+    mediamtxPath: 'dahua_front',
+    hlsUrl: 'http://localhost:8888/dahua_front/index.m3u8',
+    isActive: true,
+    lastProbe: new Date().toISOString(),
+    lastProbeStatus: 'registered',
+  },
+  {
+    id: 'ipsrc-demo-02',
+    cameraId: 'cam-hik-05',
+    nameAr: 'كاميرا Hikvision — المستودع',
+    nameEn: 'Hikvision Warehouse Cam',
+    vendor: 'hikvision',
+    maskedRtspUrl: 'rtsp://***:***@192.168.1.51:554/Streaming/Channels/102',
+    mediamtxPath: 'hik_warehouse',
+    hlsUrl: 'http://localhost:8888/hik_warehouse/index.m3u8',
+    isActive: true,
+    lastProbe: null,
+    lastProbeStatus: 'offline',
+  },
+];
 
 function agoIso(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
