@@ -12,7 +12,7 @@ export function queueEvent(event: SupabaseEventRow): void {
   try {
     const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]') as QueuedEvent[];
     pending.push({ ...event, _queued_at: Date.now() });
-    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending.slice(-200)));
   } catch (err) {
     console.warn('تعذّر حفظ الحدث في قائمة الانتظار المحلية:', err);
   }
